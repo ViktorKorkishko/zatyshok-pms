@@ -37,6 +37,10 @@ public class Booking : IHasDomainEvents
     /// <summary>Creates a booking in the New state with its nights and the Created history record (table 12.25).</summary>
     /// <param name="nights">Price of every night from check-in to the day before check-out (FR-08).</param>
     /// <param name="freeCancellationUntilUtc">From <c>Hotel.GetFreeCancellationUntilUtc</c>; a snapshot of the hotel rules (12.3.3).</param>
+    /// <param name="id">
+    /// The id, when the caller created it beforehand: a transaction repeated after a failed commit then builds
+    /// the same booking, and the primary key rejects a second copy (10.2.2). A new id by default.
+    /// </param>
     public Booking(
         Guid hotelId,
         Guid roomCategoryId,
@@ -50,10 +54,13 @@ public class Booking : IHasDomainEvents
         IEnumerable<NightPrice> nights,
         DateTime freeCancellationUntilUtc,
         Guid? authorUserId,
-        DateTime nowUtc)
+        DateTime nowUtc,
+        Guid? id = null)
     {
         EnsureGuestsCount(guestsCount);
 
+        // Before the nights and the history, which take the booking's id.
+        Id = id ?? Id;
         HotelId = hotelId;
         RoomCategoryId = roomCategoryId;
         GuestId = guestId;
@@ -151,6 +158,15 @@ public class Booking : IHasDomainEvents
         _domainEvents.Clear();
         return events;
     }
+
+    /// <summary>
+    /// Throws the error of <see cref="Confirm"/> when the state does not allow it, so that the service checks the
+    /// state before it takes the rate lock and counts the rooms.
+    /// </summary>
+    public void EnsureCanConfirm() => EnsureStatus("підтвердити", BookingStatus.New);
+
+    /// <summary>The same check for the changes of FR-14 (dates, category, guests, wishes): New or Confirmed.</summary>
+    public void EnsureCanChange() => EnsureStatus("змінити", BookingStatus.New, BookingStatus.Confirmed);
 
     /// <summary>
     /// New → Confirmed (FR-11, FR-13) with the event <see cref="BookingConfirmed"/> for the confirmation letter.
