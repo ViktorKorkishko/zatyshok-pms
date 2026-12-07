@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Zatyshok.Infrastructure.Modules.Bookings;
 using Zatyshok.Infrastructure.Modules.Guests;
+using Zatyshok.Infrastructure.Modules.Notifications;
 using Zatyshok.Infrastructure.Modules.Rooms;
 using Zatyshok.Infrastructure.Persistence;
 
@@ -28,6 +29,7 @@ public static class DependencyInjection
         services.AddRoomsModule();
         services.AddGuestsModule();
         services.AddBookingsModule();
+        services.AddNotificationsModule();
         return services;
     }
 
