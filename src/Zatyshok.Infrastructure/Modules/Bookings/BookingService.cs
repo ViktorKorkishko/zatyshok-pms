@@ -68,11 +68,11 @@ public class BookingService(
     IRoomInventory inventory,
     IGuestDirectory guests,
     TimeProvider time,
+    ICurrentUser currentUser,
     ILogger<BookingService> logger)
 {
-    // The author of the history records and the events (FR-17). Sign-in is not there yet, so it is unknown;
-    // null is shown as «система» until the current user is known.
-    private static readonly Guid? AuthorUserId = null;
+    // The author of the history records (FR-17): the signed-in operator; null is the system.
+    private Guid? AuthorUserId => currentUser.UserId;
 
     /// <summary>
     /// Creates a booking for a guest by an operator (FR-12, UC-05): New, or Confirmed when the guest has confirmed it.

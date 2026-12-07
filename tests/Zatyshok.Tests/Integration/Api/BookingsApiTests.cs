@@ -44,10 +44,11 @@ public class BookingsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         // FR-15: 18:00 Kyiv time on the day before check-in.
         Assert.Equal(hotel.Hotel.GetFreeCancellationUntilUtc(checkIn), booking.FreeCancellationUntilUtc);
 
-        // UC-04, step 6: both events in the history, in order.
+        // UC-04, step 6: both events in the history, in order, by the signed-in operator (FR-17).
         Assert.Equal(
             [(BookingHistoryEventType.Created, null, null), (BookingHistoryEventType.StatusChanged, "New", "Confirmed")],
             booking.History.Select(h => (h.EventType, h.OldValue, h.NewValue)));
+        Assert.All(booking.History, h => Assert.Equal(TestAuthentication.UserId, h.AuthorUserId));
     }
 
     [Fact]
