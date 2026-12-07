@@ -176,7 +176,7 @@ public class User : IHasDomainEvents
         LastLoginAtUtc = nowUtc;
     }
 
-    /// <summary>Active → Blocked by the administrator (FR-03). Revoking refresh tokens will be done by the account service.</summary>
+    /// <summary>Active → Blocked by the administrator (FR-03); the staff account service ends the sessions of the user.</summary>
     public void Block()
     {
         EnsureStatus("заблокувати", UserStatus.Active);
