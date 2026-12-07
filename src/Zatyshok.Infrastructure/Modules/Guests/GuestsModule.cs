@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
+using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Guests.Contracts;
+using Zatyshok.Domain.Modules.Identity.Events;
 
 namespace Zatyshok.Infrastructure.Modules.Guests;
 
@@ -11,6 +13,9 @@ public static class GuestsModule
         // Scoped: one ZatyshokDbContext per request, shared by the services of the request.
         services.AddScoped<GuestService>();
         services.AddScoped<IGuestDirectory, GuestDirectory>();
+
+        // The profile of a guest registered on the portal (UC-01), in the transaction of the account.
+        services.AddScoped<IDomainEventHandler<GuestRegistered>, GuestAccounts>();
         return services;
     }
 }

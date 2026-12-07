@@ -1,5 +1,6 @@
 using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Identity;
+using Zatyshok.Domain.Modules.Identity.Events;
 
 namespace Zatyshok.Tests.Modules.Identity;
 
@@ -155,6 +156,35 @@ public class UserTests
         Assert.Equal(UserStatus.Active, user.Status);
         Assert.Null(user.LockoutEndUtc);
         Assert.False(user.IsLockedOut(Now));
+    }
+
+    [Fact]
+    public void OnlyAnUnconfirmedAccountAnnouncesARegistration()
+    {
+        var guest = UserIn(UserStatus.PendingConfirmation);
+        guest.AnnounceRegistration("Бондаренко", "Марія", "+380507654321", "token", Now);
+
+        var registered = Assert.IsType<GuestRegistered>(Assert.Single(guest.TakeDomainEvents()));
+        Assert.Equal((guest.Id, "guest@example.com", "Марія", "token", Now), (registered.UserId, registered.Email, registered.FirstName, registered.ConfirmationToken, registered.OccurredAtUtc));
+        Assert.Empty(guest.TakeDomainEvents());
+        Assert.Throws<InvalidTransitionException>(() => UserIn(UserStatus.Active).AnnounceRegistration("А", "Б", null, "token", Now));
+    }
+
+    [Fact]
+    public void TemporaryPasswordMustBeChangedAndItsLetterIsAnnounced()
+    {
+        var user = UserIn(UserStatus.Active);
+        user.MustChangePassword = false;
+
+        user.SetTemporaryPassword("new-hash", "Тимчасовий-1", isNewAccount: false, Now);
+        var issued = Assert.IsType<TemporaryPasswordIssued>(Assert.Single(user.TakeDomainEvents()));
+        Assert.Equal(("new-hash", true), (user.PasswordHash, user.MustChangePassword));
+        Assert.Equal(("Співробітник", "Тимчасовий-1", false), (issued.FullName, issued.TemporaryPassword, issued.IsNewAccount));
+
+        user.ChangePassword("own-hash");
+        Assert.Equal(("own-hash", false), (user.PasswordHash, user.MustChangePassword));
+        Assert.Empty(user.TakeDomainEvents());
+        Assert.Throws<DomainException>(() => user.ChangePassword(" "));
     }
 
     private static User LockedOutUser()

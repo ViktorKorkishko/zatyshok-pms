@@ -188,6 +188,13 @@ public class AuthService(
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAtUtc, now), cancellationToken);
     }
 
+    /// <summary>
+    /// A new session of a user who has just proved who they are in another way than the login form: by the link
+    /// from the email (UC-01 step 4) or by changing the password (UC-10). The caller saves it with its change.
+    /// </summary>
+    internal SignInSession StartSession(User user, DateTime now)
+        => Issue(user, Guid.NewGuid(), SessionRules.SessionEnd(user.Role.IsStaff, now), now).Session;
+
     private Task RevokeSessionAsync(Guid sessionId, DateTime now, CancellationToken cancellationToken)
         => db.RefreshTokens
             .Where(t => t.SessionId == sessionId && t.RevokedAtUtc == null)

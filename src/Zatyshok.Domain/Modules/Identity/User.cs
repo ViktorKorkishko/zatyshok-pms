@@ -1,4 +1,5 @@
 using Zatyshok.Domain.Common;
+using Zatyshok.Domain.Modules.Identity.Events;
 
 namespace Zatyshok.Domain.Modules.Identity;
 
@@ -8,13 +9,15 @@ namespace Zatyshok.Domain.Modules.Identity;
 /// change only through the methods below (table 12.28). <see cref="PasswordHash"/> is an Argon2id hash in the PHC
 /// format (NFR-07), made by the Identity module.
 /// </summary>
-public class User
+public class User : IHasDomainEvents
 {
     /// <summary>Failed logins in a row that lock the account (FR-01, UC-02 A1).</summary>
     public const int MaxFailedLoginAttempts = 5;
 
     /// <summary>Length of the temporary lockout (UC-02 A1).</summary>
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+
+    private readonly List<IDomainEvent> _domainEvents = new();
 
     // For EF Core and the factory methods.
     private User()
@@ -87,6 +90,46 @@ public class User
             Status = UserStatus.PendingConfirmation,
             CreatedAtUtc = nowUtc,
         };
+
+    /// <inheritdoc />
+    public IReadOnlyList<IDomainEvent> TakeDomainEvents()
+    {
+        var events = _domainEvents.ToList();
+        _domainEvents.Clear();
+        return events;
+    }
+
+    /// <summary>
+    /// Announces the registration of a guest waiting for the confirmation (UC-01): the profile and the letter with
+    /// the link of <paramref name="confirmationToken"/> are made by the handlers of <see cref="GuestRegistered"/>.
+    /// </summary>
+    public void AnnounceRegistration(string lastName, string firstName, string? phone, string confirmationToken, DateTime nowUtc)
+    {
+        EnsureStatus("зареєструвати", UserStatus.PendingConfirmation);
+        _domainEvents.Add(new GuestRegistered(Id, Email, lastName, firstName, phone, confirmationToken, nowUtc));
+    }
+
+    /// <summary>Announces a password reset link for the user (UC-03, step 2).</summary>
+    public void AnnouncePasswordReset(string token, bool isStaff, DateTime nowUtc)
+        => _domainEvents.Add(new PasswordResetRequested(Id, Email, isStaff, token, nowUtc));
+
+    /// <summary>
+    /// Sets a temporary password given by the administrator (UC-10): the user changes it at the first login. The
+    /// letter with it is sent by the handler of <see cref="TemporaryPasswordIssued"/>.
+    /// </summary>
+    public void SetTemporaryPassword(string passwordHash, string temporaryPassword, bool isNewAccount, DateTime nowUtc)
+    {
+        PasswordHash = RequirePasswordHash(passwordHash);
+        MustChangePassword = true;
+        _domainEvents.Add(new TemporaryPasswordIssued(Id, Email, FullName ?? Email, temporaryPassword, isNewAccount, nowUtc));
+    }
+
+    /// <summary>A new password chosen by the user (UC-03 step 3, UC-10 first login); a temporary one is no longer asked to change.</summary>
+    public void ChangePassword(string passwordHash)
+    {
+        PasswordHash = RequirePasswordHash(passwordHash);
+        MustChangePassword = false;
+    }
 
     /// <summary>Emails are stored and looked up in lower case (FR-01, UC-01 A1).</summary>
     public static string NormalizeEmail(string email)
