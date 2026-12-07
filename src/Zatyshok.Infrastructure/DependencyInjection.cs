@@ -23,7 +23,7 @@ public static class DependencyInjection
         var connectionString = BuildConnectionString(configuration);
         services.AddDbContext<ZatyshokDbContext>((scope, options) => options
             .UseZatyshokNpgsql(connectionString)
-            .AddDomainEventDispatcher(scope));
+            .AddSaveInterceptors(scope));
 
         // The clock of the services (shared core, figure 9.7): the current date of a hotel is read from it.
         // The API tests replace it to fix "today".
@@ -56,13 +56,15 @@ public static class DependencyInjection
             npgsql => npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SingleQuery));
 
     /// <summary>
-    /// Adds the dispatcher of domain events (9.4.2) to a context of the application. <paramref name="scope"/> is
-    /// the service provider of the scope that owns the context (the first argument of the
-    /// <c>AddDbContext</c> options action): the handlers come from it. Public so that the API integration tests
-    /// can register the same context; a context without it would save bookings without their letters.
+    /// Adds what every save of the application does besides the changes themselves: first the dispatcher of domain
+    /// events (9.4.2), then the audit log of the audited entities (FR-04), which so sees the changes of the event
+    /// handlers too. <paramref name="scope"/> is the service provider of the scope that owns the context (the first
+    /// argument of the <c>AddDbContext</c> options action): the handlers and the user come from it. Public so that
+    /// the API integration tests can register the same context; a context without it would save bookings without
+    /// their letters and audit entries.
     /// </summary>
-    public static DbContextOptionsBuilder AddDomainEventDispatcher(this DbContextOptionsBuilder options, IServiceProvider scope)
-        => options.AddInterceptors(new DomainEventDispatcher(scope));
+    public static DbContextOptionsBuilder AddSaveInterceptors(this DbContextOptionsBuilder options, IServiceProvider scope)
+        => options.AddInterceptors(new DomainEventDispatcher(scope), new AuditLogWriter(scope));
 
     private static string BuildConnectionString(IConfiguration configuration)
     {

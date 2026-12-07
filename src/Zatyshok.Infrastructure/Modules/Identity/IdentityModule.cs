@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Zatyshok.Domain.Modules.Audit.Contracts;
+using Zatyshok.Domain.Modules.Identity;
 
 namespace Zatyshok.Infrastructure.Modules.Identity;
 
@@ -12,6 +14,13 @@ public static class IdentityModule
         services.AddScoped<AuthService>();
         services.AddScoped<AccountService>();
         services.AddScoped<StaffAccountService>();
+
+        // FR-04: accounts go to the audit log. The email of an account is personal data (NFR-09), the password hash
+        // is never written, and the login counters are described by the Login, LoginFailed and Lockout entries.
+        services.AddSingleton(AuditedEntity.Of<User>(
+            u => u.HotelId,
+            personalFields: [nameof(User.Email)],
+            skippedFields: [nameof(User.PasswordHash), nameof(User.FailedLoginCount), nameof(User.LockoutEndUtc), nameof(User.LastLoginAtUtc)]));
         return services;
     }
 }

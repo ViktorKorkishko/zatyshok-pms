@@ -116,7 +116,7 @@ public class BookingsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
             services.RemoveAll<DbContextOptions<ZatyshokDbContext>>();
             services.AddDbContext<ZatyshokDbContext>((scope, options) => options
                 .UseZatyshokNpgsql(api.ConnectionString)
-                .AddDomainEventDispatcher(scope)
+                .AddSaveInterceptors(scope)
                 .AddInterceptors(failure));
         });
 

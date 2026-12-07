@@ -117,7 +117,7 @@ public class ApiFixture : PostgresDatabaseFixture
                 services.RemoveAll<DbContextOptions<ZatyshokDbContext>>();
                 services.AddDbContext<ZatyshokDbContext>((scope, options) => options
                     .UseZatyshokNpgsql(connectionString)
-                    .AddDomainEventDispatcher(scope));
+                    .AddSaveInterceptors(scope));
 
                 // A request with the test headers is signed in by them, any other one by its JWT as in Program.
                 services.AddAuthentication(options =>
