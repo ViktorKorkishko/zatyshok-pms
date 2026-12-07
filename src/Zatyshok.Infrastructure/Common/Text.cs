@@ -1,6 +1,6 @@
-namespace Zatyshok.Infrastructure.Modules.Rooms;
+namespace Zatyshok.Infrastructure.Common;
 
-/// <summary>Normalization of text fields before they are saved.</summary>
+/// <summary>Normalization of text fields before they are saved, shared by the modules.</summary>
 internal static class Text
 {
     /// <summary>An optional field: trimmed, or null when it is empty or only spaces.</summary>

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Zatyshok.Infrastructure.Modules.Bookings;
+using Zatyshok.Infrastructure.Modules.Guests;
 using Zatyshok.Infrastructure.Modules.Rooms;
 using Zatyshok.Infrastructure.Persistence;
 
@@ -25,6 +26,7 @@ public static class DependencyInjection
 
         // Application services of the modules (9.4.1); each module registers its own.
         services.AddRoomsModule();
+        services.AddGuestsModule();
         services.AddBookingsModule();
         return services;
     }
