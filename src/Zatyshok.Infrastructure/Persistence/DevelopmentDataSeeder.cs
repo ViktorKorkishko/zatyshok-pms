@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Zatyshok.Domain.Modules.Bookings;
 using Zatyshok.Domain.Modules.Guests;
 using Zatyshok.Domain.Modules.Identity;
 using Zatyshok.Domain.Modules.Identity.Contracts;
@@ -13,11 +14,12 @@ namespace Zatyshok.Infrastructure.Persistence;
 /// <item>the «Затишок» network from docs/02 (table 5.1): 5 hotels, 3 network-wide categories,
 /// 5 rooms per hotel, a rate for every (hotel, category) pair and two seasonal periods;</item>
 /// <item>3 services of the catalog;</item>
-/// <item>one user for each of the 9 roles, 3 guests and 1 corporate client.</item>
+/// <item>one user for each of the 9 roles, 3 guests and 1 corporate client;</item>
+/// <item>2 bookings of «Затишок Львів»: a confirmed one and a new one.</item>
 /// </list>
 /// The roles themselves are not seeded here: they come with the migration (HasData in RoleConfiguration).
 /// Idempotent: each part does nothing when its first table already has rows (Hotels, Services,
-/// Users), so a database seeded at the InitialRooms version gets only the new parts. Every id is deterministic so that
+/// Users, Bookings), so a database seeded at the InitialRooms version gets only the new parts. Every id is deterministic so that
 /// manual Swagger checks and integration tests can reference the same data across database resets.
 /// </summary>
 public static class DevelopmentDataSeeder
@@ -58,11 +60,14 @@ public static class DevelopmentDataSeeder
 
     internal static Guid GuestId(int number) => Guid.Parse($"99999999-9999-9999-9999-9999999999{number:D2}");
 
+    internal static Guid BookingId(int number) => Guid.Parse($"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb{number:D2}");
+
     public static async Task SeedAsync(ZatyshokDbContext db, ILogger logger, CancellationToken cancellationToken = default)
     {
         await SeedRoomsAsync(db, logger, cancellationToken);
         await SeedServicesAsync(db, logger, cancellationToken);
         await SeedPeopleAsync(db, logger, cancellationToken);
+        await SeedBookingsAsync(db, logger, cancellationToken);
     }
 
     /// <summary>Hotels, categories, rooms, rates and seasonal periods (the seed of the InitialRooms version).</summary>
@@ -306,5 +311,68 @@ public static class DevelopmentDataSeeder
         logger.LogInformation(
             "Development seed of people done: {Users} users, {Guests} guests, 1 corporate client",
             users.Count, guests.Length);
+    }
+
+    /// <summary>
+    /// Two bookings of «Затишок Львів» for the staff workplace and for «Try it out» in Swagger: a confirmed booking
+    /// of a corporate guest and a new one that waits for the confirmation (FR-13). They are made through the domain
+    /// model like real ones, by the reservation agent, but queue no letters: the addresses of the demo guests are not
+    /// real. Skipped when any booking exists, or when the demo hotel, its rates or the guests are missing (a database
+    /// seeded in an earlier version).
+    /// </summary>
+    private static async Task SeedBookingsAsync(ZatyshokDbContext db, ILogger logger, CancellationToken cancellationToken)
+    {
+        if (await db.Bookings.AnyAsync(cancellationToken))
+        {
+            logger.LogInformation("Development seed of bookings skipped: bookings already exist");
+            return;
+        }
+
+        var lviv = await db.Hotels.AsNoTracking().SingleOrDefaultAsync(h => h.Id == LvivId, cancellationToken);
+        var rates = await db.Rates.AsNoTracking()
+            .Include(r => r.SeasonRates)
+            .Where(r => r.HotelId == LvivId)
+            .ToDictionaryAsync(r => r.RoomCategoryId, cancellationToken);
+        var guestCount = await db.Guests.CountAsync(g => g.Id == GuestId(2) || g.Id == GuestId(3), cancellationToken);
+        if (lviv is null || !rates.ContainsKey(StandardId) || !rates.ContainsKey(SuperiorId) || guestCount < 2)
+        {
+            logger.LogInformation("Development seed of bookings skipped: the demo hotel, its rates or the guests are missing");
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var agent = UserId(3);
+
+        Booking Book(int number, Guid categoryId, Guid guestId, Guid? corporateClientId, DateOnly checkIn, DateOnly checkOut, int guests, BookingSource source, string? wishes)
+            => new(
+                LvivId,
+                categoryId,
+                guestId,
+                corporateClientId,
+                checkIn,
+                checkOut,
+                guests,
+                source,
+                wishes,
+                rates[categoryId].GetNightPrices(checkIn, checkOut),
+                lviv.GetFreeCancellationUntilUtc(checkIn),
+                agent,
+                now,
+                BookingId(number));
+
+        var confirmed = Book(1, StandardId, GuestId(2), CorporateClientId, new DateOnly(2027, 3, 10), new DateOnly(2027, 3, 12), 1, BookingSource.Email, "Високий поверх, тихий номер");
+        confirmed.Confirm(agent, now);
+        var waiting = Book(2, SuperiorId, GuestId(3), null, new DateOnly(2027, 3, 15), new DateOnly(2027, 3, 18), 2, BookingSource.Phone, null);
+
+        var bookings = new[] { confirmed, waiting };
+        foreach (var booking in bookings)
+        {
+            booking.TakeDomainEvents();
+        }
+
+        db.Bookings.AddRange(bookings);
+        await db.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation("Development seed of bookings done: {Bookings} bookings", bookings.Length);
     }
 }

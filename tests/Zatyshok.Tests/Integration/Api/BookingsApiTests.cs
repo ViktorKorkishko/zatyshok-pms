@@ -293,6 +293,18 @@ public class BookingsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.All(own.Items, b => Assert.Equal(Seed.Kyiv, b.HotelId));
     }
 
+    [Fact]
+    public async Task SeededBookingsOfLvivAreThere()
+    {
+        var confirmed = await GetAsync(Seed.ConfirmedLvivBooking);
+        var waiting = await GetAsync(Seed.NewLvivBooking);
+
+        Assert.Equal((BookingStatus.Confirmed, "Затишок Львів", "Коваленко Олена Миколаївна", "ТОВ «Приклад Консалт»"),
+            (confirmed.Status, confirmed.HotelName, confirmed.GuestName, confirmed.CorporateClientName));
+        Assert.Equal(4400m, confirmed.TotalPrice);
+        Assert.Equal(BookingStatus.New, waiting.Status);
+    }
+
     private static NewBookingBody NewBooking(TestHotel hotel, DateOnly checkIn, int nights = 1, bool confirmedByGuest = false, int guests = 1, string? wishes = null)
         => new(hotel.Hotel.Id, hotel.Category.Id, hotel.Guest.Id, checkIn, checkIn.AddDays(nights), guests, "Phone", wishes, confirmedByGuest);
 
