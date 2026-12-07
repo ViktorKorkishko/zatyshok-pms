@@ -44,6 +44,7 @@ public sealed class KnownExceptionFilter(ILogger<KnownExceptionFilter> logger) :
     public static (int Status, string Detail)? Map(Exception exception) => exception switch
     {
         NotFoundException => (StatusCodes.Status404NotFound, exception.Message),
+        UnauthenticatedException => (StatusCodes.Status401Unauthorized, exception.Message),
         HotelScopeException => (StatusCodes.Status403Forbidden, exception.Message),
 
         // A broken domain rule, including a forbidden transition (InvalidTransitionException, FR-16).

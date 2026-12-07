@@ -29,6 +29,8 @@ public static class ProblemDetailsSetup
     // path that is not a route, such as /hotels/not-a-guid), MVC (415) or the exception handler (500).
     private static readonly Dictionary<int, string> DefaultDetails = new()
     {
+        [StatusCodes.Status401Unauthorized] = "Увійдіть у систему: запит без чинного токена доступу.",
+        [StatusCodes.Status403Forbidden] = "Ваша роль не має доступу до цієї дії.",
         [StatusCodes.Status404NotFound] = "За цією адресою нічого немає: перевірте шлях та ідентифікатор.",
         [StatusCodes.Status405MethodNotAllowed] = "Цей метод не підтримується для цієї адреси.",
         [StatusCodes.Status415UnsupportedMediaType] = "Тіло запиту має бути JSON (Content-Type: application/json).",

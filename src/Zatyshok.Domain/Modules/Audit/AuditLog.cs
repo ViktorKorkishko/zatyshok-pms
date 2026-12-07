@@ -1,3 +1,5 @@
+using Zatyshok.Domain.Modules.Audit.Contracts;
+
 namespace Zatyshok.Domain.Modules.Audit;
 
 /// <summary>

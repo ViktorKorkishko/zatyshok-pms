@@ -1,9 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Zatyshok.Domain.Common;
+using Zatyshok.Infrastructure.Modules.Audit;
 using Zatyshok.Infrastructure.Modules.Bookings;
 using Zatyshok.Infrastructure.Modules.Guests;
+using Zatyshok.Infrastructure.Modules.Identity;
 using Zatyshok.Infrastructure.Modules.Notifications;
 using Zatyshok.Infrastructure.Modules.Rooms;
 using Zatyshok.Infrastructure.Persistence;
@@ -25,7 +29,12 @@ public static class DependencyInjection
         // The API tests replace it to fix "today".
         services.AddSingleton(TimeProvider.System);
 
+        // Outside a request (the Worker) nobody is signed in; the API registers the user of the request instead.
+        services.TryAddScoped<ICurrentUser>(_ => SystemUser.Instance);
+
         // Application services of the modules (9.4.1); each module registers its own.
+        services.AddAuditModule();
+        services.AddIdentityModule();
         services.AddRoomsModule();
         services.AddGuestsModule();
         services.AddBookingsModule();
