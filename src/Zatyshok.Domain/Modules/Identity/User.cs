@@ -5,7 +5,8 @@ namespace Zatyshok.Domain.Modules.Identity;
 /// <summary>
 /// User account of a guest or a staff member (table 12.3). Accounts are created by
 /// <see cref="CreateStaff"/> or <see cref="RegisterGuest"/>; the state and the login counters
-/// change only through the methods below (table 12.28). Password hashing comes later, with sign-in.
+/// change only through the methods below (table 12.28). <see cref="PasswordHash"/> is an Argon2id hash in the PHC
+/// format (NFR-07), made by the Identity module.
 /// </summary>
 public class User
 {

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
 using Zatyshok.Domain.Modules.Identity;
 using Zatyshok.Domain.Modules.Identity.Contracts;
+using Zatyshok.Infrastructure.Modules.Identity;
 using Zatyshok.Infrastructure.Persistence;
 
 namespace Zatyshok.Tests.Integration;
@@ -47,7 +48,9 @@ public class DevelopmentSeedTests(PostgresDatabaseFixture database) : IClassFixt
                 RoleCodes.HotelManager, RoleCodes.Housekeeper, RoleCodes.ReservationAgent, RoleCodes.Receptionist,
             }.Order(StringComparer.Ordinal),
             users.Select(u => u.Role.Code).Order(StringComparer.Ordinal));
-        Assert.All(users, u => Assert.Equal(DevelopmentDataSeeder.UnusablePasswordHash, u.PasswordHash));
+        // Every demo account signs in with the documented password (README); the accounts share one hash.
+        Assert.Single(users.Select(u => u.PasswordHash).Distinct());
+        Assert.Equal(PasswordVerification.Success, new PasswordHasher().Verify(users[0].PasswordHash, DevelopmentDataSeeder.DemoPassword));
         Assert.All(users, u => Assert.Equal(UserStatus.Active, u.Status));
 
         // Hotel-bound roles work in one hotel, the others see the whole network (FR-02).
