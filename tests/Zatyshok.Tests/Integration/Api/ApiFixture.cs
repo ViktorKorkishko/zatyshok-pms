@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
@@ -50,6 +51,17 @@ public class ApiFixture : PostgresDatabaseFixture
 
     /// <summary>A client without a user: only public endpoints answer, the others give 401.</summary>
     public HttpClient CreateAnonymousClient() => _factory!.CreateClient();
+
+    /// <summary>A client with the real access token of the account (POST /api/v1/auth/login).</summary>
+    public async Task<HttpClient> SignInAsync(string email, string password = DevelopmentDataSeeder.DemoPassword)
+    {
+        var client = CreateAnonymousClient();
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password });
+        await login.AssertStatusAsync(System.Net.HttpStatusCode.OK);
+        var token = (await login.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("accessToken").GetString();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
 
     /// <summary>
     /// A client of another host on the same database, with some services replaced, e.g. the hotel

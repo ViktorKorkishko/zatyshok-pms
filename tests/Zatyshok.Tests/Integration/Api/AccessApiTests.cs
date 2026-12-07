@@ -125,8 +125,7 @@ public class AccessApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal("Спершу змініть тимчасовий пароль.", problem.Detail);
     }
 
-    private async Task<HttpClient> ClientOfAsync(string email)
-        => WithToken((await LoginAsync(email, DevelopmentDataSeeder.DemoPassword)).AccessToken);
+    private Task<HttpClient> ClientOfAsync(string email) => api.SignInAsync(email);
 
     private async Task<SessionResponse> LoginAsync(string email, string password)
         => await (await api.CreateAnonymousClient().PostJsonAsync("/api/v1/auth/login", new { email, password })).ReadAsync<SessionResponse>();
