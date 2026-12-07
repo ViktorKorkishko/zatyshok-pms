@@ -22,6 +22,9 @@ builder.Services
         // FluentValidation validators run before every action (400 on errors).
         options.Filters.Add<ValidationFilter>();
 
+        // The role of the user for every action (FR-02, NFR-08): 401 without a token, 403 for another role.
+        options.Filters.Add<AllowedRolesFilter>();
+
         // Expected exceptions of the services: 401, 404, 403, 409.
         options.Filters.Add<KnownExceptionFilter>();
 

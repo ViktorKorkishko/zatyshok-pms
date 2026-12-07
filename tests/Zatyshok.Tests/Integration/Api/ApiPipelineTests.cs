@@ -69,10 +69,17 @@ public class ApiPipelineTests(ApiFixture api) : IClassFixture<ApiFixture>
             .Count(m => m.GetCustomAttributes(typeof(HttpMethodAttribute), inherit: true).Length > 0);
         Assert.Equal(actions, operations.Count);
         Assert.Contains(operations, o => o.Name == "POST /api/v1/rooms/{id}/out-of-order");
+        Assert.Equal("bearer", document.RootElement.GetProperty("components").GetProperty("securitySchemes").GetProperty("Bearer").GetProperty("scheme").GetString());
         foreach (var (name, operation) in operations)
         {
             Assert.False(string.IsNullOrWhiteSpace(operation.GetProperty("summary").GetString()), $"{name}: no summary");
-            Assert.Contains("**Ролі (поки не перевіряються):**", operation.GetProperty("description").GetString());
+            var description = operation.GetProperty("description").GetString()!;
+            Assert.Contains("**Ролі:**", description);
+
+            // An endpoint that needs sign-in asks for the bearer token and describes 401 and 403 (AllowedRolesFilter).
+            var isPublic = description.Contains("**Ролі:** усі, без входу.");
+            Assert.Equal(!isPublic, operation.TryGetProperty("security", out _));
+            Assert.True(isPublic || operation.GetProperty("responses").TryGetProperty("401", out _), $"{name}: no 401");
 
             // "Try it out" starts with the id of a seeded record, except for DELETE, which would remove it.
             if (operation.TryGetProperty("parameters", out var parameters)
