@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Rooms;
 using Zatyshok.Domain.Modules.Rooms.Contracts;
 using Zatyshok.Infrastructure.Persistence;
@@ -8,6 +9,16 @@ namespace Zatyshok.Infrastructure.Modules.Rooms;
 /// <summary>The room inventory for other modules (<see cref="IRoomInventory"/>, table 9.6).</summary>
 internal sealed class RoomInventory(ZatyshokDbContext db) : IRoomInventory
 {
+    public Task LockRateAsync(Guid hotelId, Guid roomCategoryId, CancellationToken cancellationToken)
+        => RateLock.LockAsync(db, hotelId, roomCategoryId, cancellationToken);
+
+    public async Task ReleaseReservedRoomAsync(Guid roomId, CancellationToken cancellationToken)
+    {
+        var room = await db.Rooms.SingleOrDefaultAsync(r => r.Id == roomId, cancellationToken)
+            ?? throw new NotFoundException("Номер не знайдено.");
+        room.Release();
+    }
+
     public async Task<IReadOnlyList<SellableRooms>> GetSellableRoomsAsync(
         IReadOnlyCollection<Guid> hotelIds, IReadOnlyCollection<Guid> roomCategoryIds, CancellationToken cancellationToken)
     {
