@@ -88,7 +88,9 @@ public class ApiFixture : PostgresDatabaseFixture
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<DbContextOptions<ZatyshokDbContext>>();
-                services.AddDbContext<ZatyshokDbContext>(options => options.UseZatyshokNpgsql(connectionString));
+                services.AddDbContext<ZatyshokDbContext>((scope, options) => options
+                    .UseZatyshokNpgsql(connectionString)
+                    .AddDomainEventDispatcher(scope));
             });
         }
     }

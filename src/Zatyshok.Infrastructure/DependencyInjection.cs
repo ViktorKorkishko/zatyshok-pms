@@ -15,7 +15,9 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         var connectionString = BuildConnectionString(configuration);
-        services.AddDbContext<ZatyshokDbContext>(options => options.UseZatyshokNpgsql(connectionString));
+        services.AddDbContext<ZatyshokDbContext>((scope, options) => options
+            .UseZatyshokNpgsql(connectionString)
+            .AddDomainEventDispatcher(scope));
 
         // The clock of the services (shared core, figure 9.7): the current date of a hotel is read from it.
         // The API tests replace it to fix "today".
@@ -39,6 +41,15 @@ public static class DependencyInjection
         => options.UseNpgsql(
             connectionString,
             npgsql => npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SingleQuery));
+
+    /// <summary>
+    /// Adds the dispatcher of domain events (9.4.2) to a context of the application. <paramref name="scope"/> is
+    /// the service provider of the scope that owns the context (the first argument of the
+    /// <c>AddDbContext</c> options action): the handlers come from it. Public so that the API integration tests
+    /// can register the same context; a context without it would save bookings without their letters.
+    /// </summary>
+    public static DbContextOptionsBuilder AddDomainEventDispatcher(this DbContextOptionsBuilder options, IServiceProvider scope)
+        => options.AddInterceptors(new DomainEventDispatcher(scope));
 
     private static string BuildConnectionString(IConfiguration configuration)
     {
