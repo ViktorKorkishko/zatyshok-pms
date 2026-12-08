@@ -10,6 +10,7 @@ import { useUser } from '../../auth/session'
 import { bookingSourceNames, formatDate, formatDateTime, formatMoney, nightsWord, todayIso } from '../../format'
 import { Badge, ErrorAlert, Loading, PageHeader } from '../../ui/controls'
 import { useToast } from '../../ui/toasts'
+import { InvoicePanel } from '../billing/InvoicePanel'
 import { CheckInDialog } from '../frontdesk/CheckInDialog'
 import { CheckOutDialog } from '../frontdesk/CheckOutDialog'
 import { CancelBookingDialog, EditBookingDialog } from './BookingDialogs'
@@ -158,6 +159,8 @@ export function BookingPage() {
               {data.cancellationReason ? <Detail label="Причина скасування">{data.cancellationReason}</Detail> : null}
             </dl>
           </div>
+
+          {allows(user.role, 'viewInvoices') ? <InvoicePanel bookingId={data.id} /> : null}
 
           <div className="section">
             <h2>Ночі</h2>
