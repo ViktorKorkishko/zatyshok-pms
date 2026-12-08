@@ -49,7 +49,9 @@ public sealed class WorkerFixture : PostgresDatabaseFixture
         }
 
         configure?.Invoke(services);
-        return services.BuildServiceProvider();
+
+        // As the host of the Worker in Development: every registered service must be resolvable.
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
     /// <summary>Runs <paramref name="action"/> in a scope of its own, as the Worker runs each pass.</summary>

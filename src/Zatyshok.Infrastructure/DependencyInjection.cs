@@ -35,8 +35,11 @@ public static class DependencyInjection
         // The API tests replace it to fix "today".
         services.AddSingleton(TimeProvider.System);
 
-        // Outside a request (the Worker) nobody is signed in; the API registers the user of the request instead.
+        // Outside a request (the Worker) nobody is signed in and the whole network is in scope; the API registers the
+        // user and the hotel scope of the request instead. Without them the host of the Worker, which checks every
+        // registration in Development, does not start.
         services.TryAddScoped<ICurrentUser>(_ => SystemUser.Instance);
+        services.TryAddScoped<IHotelScope>(_ => NetworkScope.Instance);
 
         // The hotels of the records of a request, for the audit entries of records that do not keep their hotel.
         services.AddScoped<KnownHotels>();
