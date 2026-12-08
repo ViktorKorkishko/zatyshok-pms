@@ -36,7 +36,7 @@ public sealed class AuditLogResponse
     /// <example>StatusChange</example>
     public AuditAction Action { get; init; }
 
-    /// <summary>Тип сутності: Booking, Room, User.</summary>
+    /// <summary>Тип сутності: Booking, Room, User, HousekeepingTask, Invoice, InvoiceItem або Payment.</summary>
     /// <example>Room</example>
     public required string EntityType { get; init; }
 
@@ -79,7 +79,7 @@ public sealed class AuditLogListQuery : PageQuery
     /// <summary>Хто виконав дію.</summary>
     public Guid? UserId { get; init; }
 
-    /// <summary>Тип сутності: Booking, Room або User.</summary>
+    /// <summary>Тип сутності: Booking, Room, User, HousekeepingTask, Invoice, InvoiceItem або Payment.</summary>
     /// <example>Room</example>
     public string? EntityType { get; init; }
 

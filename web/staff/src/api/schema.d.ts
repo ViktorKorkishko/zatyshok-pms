@@ -29,7 +29,7 @@ export interface paths {
                     /** @description Хто виконав дію. */
                     userId?: string;
                     /**
-                     * @description Тип сутності: Booking, Room або User.
+                     * @description Тип сутності: Booking, Room, User, HousekeepingTask, Invoice, InvoiceItem або Payment.
                      * @example Room
                      */
                     entityType?: string;
@@ -10925,7 +10925,7 @@ export interface components {
              */
             action: components["schemas"]["AuditAction"];
             /**
-             * @description Тип сутності: Booking, Room, User.
+             * @description Тип сутності: Booking, Room, User, HousekeepingTask, Invoice, InvoiceItem або Payment.
              * @example Room
              */
             entityType: string;
