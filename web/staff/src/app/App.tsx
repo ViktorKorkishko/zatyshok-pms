@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { ChangePasswordPage } from '../auth/ChangePasswordPage'
 import { LoginPage } from '../auth/LoginPage'
 import type { Permission } from '../auth/roles'
+import { AuditPage } from '../features/audit/AuditPage'
 import { InvoicePage, InvoicesPage } from '../features/billing/InvoicesPage'
 import { BookingPage } from '../features/bookings/BookingPage'
 import { BookingsPage } from '../features/bookings/BookingsPage'
@@ -15,6 +16,7 @@ import { MyTasksPage } from '../features/housekeeping/MyTasksPage'
 import { MaintenancePage } from '../features/maintenance/MaintenancePage'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import { RoomsPage } from '../features/rooms/RoomsPage'
+import { StaffPage } from '../features/staff/StaffPage'
 import { ToastProvider } from '../ui/toasts'
 import { Home, NotFound, RequireAuth, RequirePermission } from './guards'
 import { Layout } from './Layout'
@@ -34,6 +36,8 @@ const pages: { path: string; permission: Permission; element: ReactNode }[] = [
   { path: 'invoices', permission: 'viewInvoices', element: <InvoicesPage /> },
   { path: 'invoices/:id', permission: 'viewInvoices', element: <InvoicePage /> },
   { path: 'reports', permission: 'viewOccupancy', element: <ReportsPage /> },
+  { path: 'staff', permission: 'manageStaff', element: <StaffPage /> },
+  { path: 'audit', permission: 'viewAudit', element: <AuditPage /> },
 ]
 
 export function AppRoutes() {

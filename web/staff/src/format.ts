@@ -67,14 +67,19 @@ export function addDays(date: string, days: number): string {
   return result.toISOString().slice(0, 10)
 }
 
-export function nightsWord(count: number): string {
+/** The Ukrainian form of a word after a number: 1 ніч, 2 ночі, 5 ночей, 11 ночей, 21 ніч. */
+export function plural(count: number, one: string, few: string, many: string): string {
   const lastTwo = count % 100
   const last = count % 10
   if (lastTwo >= 11 && lastTwo <= 14) {
-    return 'ночей'
+    return many
   }
 
-  return last === 1 ? 'ніч' : last >= 2 && last <= 4 ? 'ночі' : 'ночей'
+  return last === 1 ? one : last >= 2 && last <= 4 ? few : many
+}
+
+export function nightsWord(count: number): string {
+  return plural(count, 'ніч', 'ночі', 'ночей')
 }
 
 export const bookingStatusNames: Record<BookingStatus, string> = {

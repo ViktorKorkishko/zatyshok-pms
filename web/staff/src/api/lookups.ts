@@ -69,3 +69,13 @@ export function useHotelRooms(hotelId: string | undefined, { isActive = true, en
     enabled,
   })
 }
+
+/** Staff roles with the sign of the roles that work in one hotel (UC-10 A1). */
+export function useRoles(enabled = true) {
+  return useQuery({
+    queryKey: ['roles'],
+    queryFn: () => unwrap(api.GET('/api/v1/roles')),
+    staleTime: referenceStaleTime,
+    enabled,
+  })
+}
