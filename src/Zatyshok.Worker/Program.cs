@@ -1,7 +1,11 @@
+using Zatyshok.Infrastructure;
 using Zatyshok.Worker;
 
+// The background process of 9.3: the same module code as the API, without HTTP. It sends the letters of the
+// outbox (FR-39) and runs the scheduled jobs; several Workers may run at once (10.4, decision 2).
 var builder = Host.CreateApplicationBuilder(args);
-builder.Services.AddHostedService<Worker>();
+builder.Services.AddZatyshokInfrastructure(builder.Configuration);
+builder.Services.AddHostedService<OutboxWorker>();
 
 var host = builder.Build();
 host.Run();
