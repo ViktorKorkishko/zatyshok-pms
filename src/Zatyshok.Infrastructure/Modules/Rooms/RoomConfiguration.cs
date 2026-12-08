@@ -17,7 +17,7 @@ public class RoomConfiguration : IEntityTypeConfiguration<Room>
 
         builder.Property(r => r.Number).HasMaxLength(16);
         builder.Property(r => r.Amenities).HasMaxLength(1000);
-        builder.Property(r => r.Notes).HasMaxLength(2000);
+        builder.Property(r => r.Notes).HasMaxLength(Room.MaxNotesLength);
 
         builder.Property(r => r.Status)
             .HasConversion<string>()

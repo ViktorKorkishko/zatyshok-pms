@@ -35,6 +35,9 @@ public class Room
     /// <summary>Comma-separated amenity list; a dedicated dictionary is out of scope for the first version.</summary>
     public string? Amenities { get; set; }
 
+    /// <summary>The length of rooms."Rooms"."Notes" (table 12.12).</summary>
+    public const int MaxNotesLength = 2000;
+
     /// <summary>Notes, including a fault found in an occupied room (UC-16 A1).</summary>
     public string? Notes { get; set; }
 
@@ -89,10 +92,8 @@ public class Room
 
     /// <summary>
     /// Dirty → Free: the cleaning task is done (FR-29). A Dirty room has no open fault
-    /// (OutOfOrder ⇔ open fault, table 12.12), so no extra check is needed here. This holds once faults
-    /// go through /maintenance-issues, which closes the fault together with ReturnToService; the
-    /// endpoints out-of-order and return-to-service change the state without a fault record and are
-    /// replaced then.
+    /// (OutOfOrder ⇔ open fault, table 12.12), so no extra check is needed here: a room leaves and returns
+    /// to service only together with the registration and the resolution of a fault.
     /// </summary>
     public void MarkClean()
     {
@@ -124,6 +125,16 @@ public class Room
     {
         EnsureStatus("повернути в експлуатацію", RoomStatus.OutOfOrder);
         Status = RoomStatus.Dirty;
+    }
+
+    /// <summary>
+    /// Adds a line to the notes, e.g. a fault found in an occupied room (UC-16 A1). The oldest notes give way
+    /// to the new one when the column is full.
+    /// </summary>
+    public void AddNote(string note)
+    {
+        var notes = string.IsNullOrWhiteSpace(Notes) ? note.Trim() : $"{Notes.TrimEnd()}\n{note.Trim()}";
+        Notes = notes.Length <= MaxNotesLength ? notes : notes[^MaxNotesLength..];
     }
 
     /// <summary>

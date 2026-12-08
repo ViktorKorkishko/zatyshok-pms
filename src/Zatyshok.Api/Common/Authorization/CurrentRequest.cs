@@ -16,6 +16,9 @@ public sealed class ClaimsCurrentUser(IHttpContextAccessor accessor) : ICurrentU
     /// <inheritdoc />
     public string? CorrelationId => accessor.HttpContext is { } context ? CorrelationIdMiddleware.Get(context) : null;
 
+    /// <inheritdoc />
+    public bool IsInRole(string roleCode) => User?.IsInRole(roleCode) ?? false;
+
     private ClaimsPrincipal? User => accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user ? user : null;
 }
 

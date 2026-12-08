@@ -116,15 +116,18 @@ public class RoomService(ZatyshokDbContext db, IHotelScope scope, ILogger<RoomSe
     }
 
     /// <summary>
-    /// Free or Dirty → OutOfOrder (FR-07, FR-30): the room leaves availability. For now without a fault
-    /// record; later this will be replaced with the registration of a fault.
+    /// Adds a line to the notes of the room (UC-16 A1): a fault in an occupied room is written there instead of
+    /// putting the room out of order. The audit log keeps who added it and when.
     /// </summary>
-    public Task<Room> MarkOutOfOrderAsync(Guid id, CancellationToken cancellationToken)
-        => ChangeAsync(id, "out of order", room => room.MarkOutOfOrder(), reducesAvailability: true, cancellationToken);
+    public async Task<Room> AddNoteAsync(Guid id, string note, CancellationToken cancellationToken)
+    {
+        var room = await FindAsync(id, cancellationToken);
+        room.AddNote(note);
+        await db.SaveChangesAsync(cancellationToken);
 
-    /// <summary>OutOfOrder → Dirty (FR-07): the room returns to availability after cleaning.</summary>
-    public Task<Room> ReturnToServiceAsync(Guid id, CancellationToken cancellationToken)
-        => ChangeAsync(id, "returned to service", room => room.ReturnToService(), reducesAvailability: false, cancellationToken);
+        logger.LogInformation("Note added to room {RoomId} ({RoomNumber}) of hotel {HotelId}.", room.Id, room.Number, room.HotelId);
+        return await GetAsync(room.Id, cancellationToken);
+    }
 
     /// <summary>A room with history is deactivated instead of deleted (UC-08); not while occupied (UC-08 A2).</summary>
     public Task<Room> DeactivateAsync(Guid id, CancellationToken cancellationToken)

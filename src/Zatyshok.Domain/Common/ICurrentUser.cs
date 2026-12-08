@@ -15,6 +15,12 @@ public interface ICurrentUser
 
     /// <summary>Id of the HTTP request (X-Correlation-Id) that links the audit entries of one operation.</summary>
     string? CorrelationId { get; }
+
+    /// <summary>
+    /// The user has this role (a code of RoleCodes). The API has already checked that the role opens the endpoint;
+    /// a service asks when the rule of an operation differs by role, e.g. a housekeeper sees only the own tasks (FR-28).
+    /// </summary>
+    bool IsInRole(string roleCode);
 }
 
 /// <summary>Nobody: the seed, background jobs and tests of services without a request.</summary>
@@ -27,4 +33,6 @@ public sealed class SystemUser : ICurrentUser
     public string? FullName => null;
 
     public string? CorrelationId => null;
+
+    public bool IsInRole(string roleCode) => false;
 }

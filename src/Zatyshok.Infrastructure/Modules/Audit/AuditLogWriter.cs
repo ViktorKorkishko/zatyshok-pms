@@ -79,7 +79,7 @@ internal sealed class AuditLogWriter(IServiceProvider scope) : SaveChangesInterc
                 OccurredAtUtc = now,
                 UserId = currentUser.UserId,
                 UserName = currentUser.FullName,
-                HotelId = audited!.HotelOf(entry.Entity),
+                HotelId = audited!.HotelOf(entry.Entity, scope),
                 Action = ActionOf(entry, changes),
                 EntityType = audited.Type.Name,
                 EntityId = entry.Metadata.FindPrimaryKey()?.Properties is [var key] ? entry.Property(key.Name).CurrentValue as Guid? : null,

@@ -39,3 +39,10 @@ public sealed record BookingChanged(BookingDetails Booking, bool IsConfirmed, IR
 /// <param name="ByGuest">The guest cancelled the booking.</param>
 public sealed record BookingCancelled(BookingDetails Booking, bool WasConfirmed, string? Reason, bool ByGuest, DateTime OccurredAtUtc)
     : IDomainEvent;
+
+/// <summary>
+/// CheckedIn → Completed (FR-20, UC-13): Housekeeping creates the cleaning task after departure in the same
+/// transaction (FR-27, table 9.7).
+/// </summary>
+/// <param name="RoomId">The room the guest has left.</param>
+public sealed record BookingCompleted(BookingDetails Booking, Guid RoomId, DateTime OccurredAtUtc) : IDomainEvent;

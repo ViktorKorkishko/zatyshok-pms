@@ -68,7 +68,7 @@ public class ApiPipelineTests(ApiFixture api) : IClassFixture<ApiFixture>
             .SelectMany(t => t.GetMethods())
             .Count(m => m.GetCustomAttributes(typeof(HttpMethodAttribute), inherit: true).Length > 0);
         Assert.Equal(actions, operations.Count);
-        Assert.Contains(operations, o => o.Name == "POST /api/v1/rooms/{id}/out-of-order");
+        Assert.Contains(operations, o => o.Name == "POST /api/v1/maintenance-issues/{id}/resolve");
         Assert.Equal("bearer", document.RootElement.GetProperty("components").GetProperty("securitySchemes").GetProperty("Bearer").GetProperty("scheme").GetString());
         foreach (var (name, operation) in operations)
         {

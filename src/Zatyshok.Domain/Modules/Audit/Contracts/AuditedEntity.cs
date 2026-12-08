@@ -8,7 +8,8 @@ namespace Zatyshok.Domain.Modules.Audit.Contracts;
 /// </summary>
 public sealed class AuditedEntity
 {
-    private AuditedEntity(Type type, Func<object, Guid?> hotelOf, IEnumerable<string> personalFields, IEnumerable<string> skippedFields)
+    private AuditedEntity(
+        Type type, Func<object, IServiceProvider, Guid?> hotelOf, IEnumerable<string> personalFields, IEnumerable<string> skippedFields)
     {
         Type = type;
         HotelOf = hotelOf;
@@ -19,8 +20,11 @@ public sealed class AuditedEntity
     /// <summary>The class of the entity; its name is the entity type of the entries (Booking, Room, User).</summary>
     public Type Type { get; }
 
-    /// <summary>The hotel of the entity: a hotel manager sees the entries of the own hotel (UC-19).</summary>
-    public Func<object, Guid?> HotelOf { get; }
+    /// <summary>
+    /// The hotel of the entity: a hotel manager sees the entries of the own hotel (UC-19). It gets the services of the
+    /// save's scope for an entity that knows its hotel only through another module, e.g. an invoice through its booking.
+    /// </summary>
+    public Func<object, IServiceProvider, Guid?> HotelOf { get; }
 
     /// <summary>Personal data (NFR-09): the entry names the field, but its values are written as «***».</summary>
     public IReadOnlySet<string> PersonalFields { get; }
@@ -33,5 +37,16 @@ public sealed class AuditedEntity
         IEnumerable<string>? personalFields = null,
         IEnumerable<string>? skippedFields = null)
         where TEntity : class
-        => new(typeof(TEntity), entity => hotelOf((TEntity)entity), personalFields ?? [], skippedFields ?? []);
+        => new(typeof(TEntity), (entity, _) => hotelOf((TEntity)entity), personalFields ?? [], skippedFields ?? []);
+
+    /// <summary>
+    /// An entity whose hotel is known to the services of the request rather than to the entity: an invoice, a payment
+    /// or a cleaning task, whose hotel is that of its booking or room in another module (9.4.1, rule 1).
+    /// </summary>
+    public static AuditedEntity Of<TEntity>(
+        Func<TEntity, IServiceProvider, Guid?> hotelOf,
+        IEnumerable<string>? personalFields = null,
+        IEnumerable<string>? skippedFields = null)
+        where TEntity : class
+        => new(typeof(TEntity), (entity, services) => hotelOf((TEntity)entity, services), personalFields ?? [], skippedFields ?? []);
 }

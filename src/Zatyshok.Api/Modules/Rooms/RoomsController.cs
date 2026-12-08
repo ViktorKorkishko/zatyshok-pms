@@ -6,13 +6,12 @@ using Zatyshok.Infrastructure.Modules.Rooms;
 namespace Zatyshok.Api.Modules.Rooms;
 
 /// <summary>
-/// Номери готелів (FR-06, UC-08) і ручна зміна їхнього стану (FR-07). Користувач бачить і змінює
-/// лише номери свого готелю (FR-02): номер іншого готелю — 404, явно вказаний інший готель — 403.
+/// Номери готелів (FR-06, UC-08), їхня деактивація і примітки. Стан номера змінюють операції, які його спричиняють
+/// (FR-07): бронювання і поселення, виїзд, прибирання, несправності. Користувач бачить і змінює лише номери свого
+/// готелю (FR-02): номер іншого готелю — 404, явно вказаний інший готель — 403.
 /// </summary>
 /// <remarks>
-/// The hotel scope is applied by <see cref="RoomService"/>, which takes the IHotelScope of the request
-/// (9.6). For now it is the whole network (WholeNetworkScope); sign-in will register the scope of the signed-in
-/// user, and this controller does not change.
+/// The hotel scope is applied by <see cref="RoomService"/>, which takes the IHotelScope of the request (9.6).
 /// </remarks>
 [ApiController]
 [Route("api/v1/rooms")]
@@ -100,48 +99,27 @@ public class RoomsController(RoomService rooms) : ControllerBase
     public async Task<RoomResponse> Update(Guid id, RoomRequest request, CancellationToken cancellationToken)
         => RoomResponse.From(await rooms.UpdateAsync(id, request.ToData(), cancellationToken));
 
-    /// <summary>Вивести номер з експлуатації («на ремонті»).</summary>
+    /// <summary>Додати примітку до номера.</summary>
     /// <remarks>
-    /// Переводить вільний номер або номер, що потребує прибирання, у стан «на ремонті»; номер
-    /// виключається з доступності (FR-07, FR-30). Несправність у зайнятому номері записують у примітки,
-    /// а з заброньованого номера спершу знімають призначення (UC-16 А1).
-    ///
-    /// **Тимчасово:** стан змінюється без запису несправності (опис, автор, час). Згодом цю операцію
-    /// замінить реєстрація несправності (`/maintenance-issues`): там опис несправності зайнятого номера
-    /// дописується в його примітки (UC-16 А1), а менеджер бачить дефіцит номерів після виведення (UC-16 А2).
+    /// Текст додається новим рядком після наявних приміток; коли примітки заповнено (2000 символів), найстаріші
+    /// рядки поступаються місцем новому. Так записують несправність у зайнятому номері: з експлуатації його не
+    /// виводять, доки гість живе (UC-16 А1). Несправність вільного номера реєструють у `/api/v1/maintenance-issues`.
     /// </remarks>
     /// <param name="id" example="33333333-3333-3333-3333-333333330000">Ідентифікатор номера.</param>
+    /// <param name="request">Текст примітки.</param>
     /// <param name="cancellationToken">Скасування запиту.</param>
     /// <response code="200">Номер після зміни.</response>
+    /// <response code="400">Помилки в полях.</response>
     /// <response code="404">Номер не знайдено.</response>
-    /// <response code="409">Перехід заборонено з поточного стану номера.</response>
-    [HttpPost("{id:guid}/out-of-order")]
-    [AllowedRoles(Roles.Housekeeper, Roles.HeadHousekeeper, Roles.HotelManager)]
+    /// <response code="409">Номер щойно змінив інший користувач.</response>
+    [HttpPost("{id:guid}/notes")]
+    [AllowedRoles(Roles.HotelManager, Roles.Receptionist, Roles.HeadHousekeeper, Roles.Housekeeper)]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<RoomResponse> MarkOutOfOrder(Guid id, CancellationToken cancellationToken)
-        => RoomResponse.From(await rooms.MarkOutOfOrderAsync(id, cancellationToken));
-
-    /// <summary>Повернути номер в експлуатацію.</summary>
-    /// <remarks>
-    /// Номер «на ремонті» переходить у стан «потребує прибирання» (FR-07).
-    ///
-    /// **Тимчасово:** згодом цю операцію замінить закриття несправності (`/maintenance-issues`), яке
-    /// також створює завдання на генеральне прибирання (UC-16).
-    /// </remarks>
-    /// <param name="id" example="33333333-3333-3333-3333-333333330000">Ідентифікатор номера.</param>
-    /// <param name="cancellationToken">Скасування запиту.</param>
-    /// <response code="200">Номер після зміни.</response>
-    /// <response code="404">Номер не знайдено.</response>
-    /// <response code="409">Номер не на ремонті.</response>
-    [HttpPost("{id:guid}/return-to-service")]
-    [AllowedRoles(Roles.HeadHousekeeper, Roles.HotelManager)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<RoomResponse> ReturnToService(Guid id, CancellationToken cancellationToken)
-        => RoomResponse.From(await rooms.ReturnToServiceAsync(id, cancellationToken));
+    public async Task<RoomResponse> AddNote(Guid id, RoomNoteRequest request, CancellationToken cancellationToken)
+        => RoomResponse.From(await rooms.AddNoteAsync(id, request.Note, cancellationToken));
 
     /// <summary>Деактивувати номер.</summary>
     /// <remarks>

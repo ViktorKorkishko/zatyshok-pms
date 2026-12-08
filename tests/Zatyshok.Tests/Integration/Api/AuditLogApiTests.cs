@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Zatyshok.Api.Common.Paging;
@@ -24,8 +25,12 @@ public class AuditLogApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var hotel = await CreateHotelAsync();
         var room = hotel.Rooms[0];
-        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/rooms/{room.Id}/out-of-order") { Headers = { { "X-Correlation-Id", "audit-room-1" } } };
-        await (await api.Client.SendAsync(request)).AssertStatusAsync(HttpStatusCode.OK);
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/maintenance-issues")
+        {
+            Content = JsonContent.Create(new { roomId = room.Id, description = "Не працює кондиціонер." }),
+            Headers = { { "X-Correlation-Id", "audit-room-1" } },
+        };
+        await (await api.Client.SendAsync(request)).AssertStatusAsync(HttpStatusCode.Created);
 
         var entry = Assert.Single(await ListAsync($"entityType=Room&entityId={room.Id}"));
 
