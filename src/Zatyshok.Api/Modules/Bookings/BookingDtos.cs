@@ -246,6 +246,7 @@ public sealed class BookingResponse : BookingSummaryResponse
             .ThenBy(h => h.FieldName, StringComparer.Ordinal)
             .Select(BookingHistoryResponse.From)
             .ToList();
+        Letters = view.Letters.Select(BookingLetterResponse.From).ToList();
     }
 
     /// <summary>Телефон гостя.</summary>
@@ -275,7 +276,44 @@ public sealed class BookingResponse : BookingSummaryResponse
     /// <summary>Історія: створення, кожна зміна поля і статусу, від найдавнішої (FR-17).</summary>
     public required IReadOnlyList<BookingHistoryResponse> History { get; init; }
 
+    /// <summary>Листи гостю про це бронювання і стан їх доставки, від найдавнішого (FR-39, UC-22 А1).</summary>
+    public required IReadOnlyList<BookingLetterResponse> Letters { get; init; }
+
     internal static new BookingResponse From(BookingView view) => new(view);
+}
+
+/// <summary>Лист гостю про бронювання (FR-39).</summary>
+public sealed class BookingLetterResponse
+{
+    /// <summary>Що повідомляє лист: BookingConfirmed — підтвердження, BookingChanged — зміна, BookingCancelled — скасування.</summary>
+    /// <example>BookingConfirmed</example>
+    public required string Type { get; init; }
+
+    /// <summary>
+    /// Доставка: Pending — у черзі (зокрема чекає наступної спроби), Sent — відправлено, Failed — не доставлено після
+    /// всіх спроб.
+    /// </summary>
+    /// <example>Sent</example>
+    public required string Status { get; init; }
+
+    /// <summary>Скільки спроб відправлення вже зроблено.</summary>
+    /// <example>1</example>
+    public int AttemptCount { get; init; }
+
+    /// <summary>Коли лист поставлено в чергу, UTC.</summary>
+    public DateTime CreatedAtUtc { get; init; }
+
+    /// <summary>Коли лист відправлено, UTC.</summary>
+    public DateTime? SentAtUtc { get; init; }
+
+    internal static BookingLetterResponse From(BookingLetter letter) => new()
+    {
+        Type = letter.Type,
+        Status = letter.Status,
+        AttemptCount = letter.AttemptCount,
+        CreatedAtUtc = letter.CreatedAtUtc,
+        SentAtUtc = letter.SentAtUtc,
+    };
 }
 
 /// <summary>Ніч бронювання.</summary>

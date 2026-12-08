@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Bookings.Events;
 using Zatyshok.Domain.Modules.Identity.Events;
+using Zatyshok.Domain.Modules.Notifications.Contracts;
 using Zatyshok.Infrastructure.Modules.Notifications.Sending;
 
 namespace Zatyshok.Infrastructure.Modules.Notifications;
@@ -28,6 +29,9 @@ public static class NotificationsModule
         services.AddScoped<IDomainEventHandler<GuestRegistered>>(s => s.GetRequiredService<AccountLetters>());
         services.AddScoped<IDomainEventHandler<PasswordResetRequested>>(s => s.GetRequiredService<AccountLetters>());
         services.AddScoped<IDomainEventHandler<TemporaryPasswordIssued>>(s => s.GetRequiredService<AccountLetters>());
+
+        // The delivery of the letters about a booking for its card (UC-20, UC-22 A1).
+        services.AddScoped<ILetterLog, LetterLog>();
 
         // Sending the queue (UC-22): used by the Worker only.
         services.AddOptions<SmtpSettings>().BindConfiguration(SmtpSettings.Section);
