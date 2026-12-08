@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Zatyshok.Domain.Common;
+using Zatyshok.Domain.Modules.Identity.Contracts;
 
 namespace Zatyshok.Api.Common.Authorization;
 
@@ -32,6 +33,10 @@ public static class AuthenticationSetup
                     RoleClaimType = ZatyshokClaims.Role,
                     ClockSkew = TimeSpan.FromSeconds(30),
                 };
+
+                // A signed token is not enough: its session must still go on, so that logout, blocking and a new
+                // password take effect at once, not after the 15 minutes of the token (FR-03, NFR-07).
+                options.Events = new JwtBearerEvents { OnTokenValidated = EnsureSessionIsActiveAsync };
             });
 
         services.AddHttpContextAccessor();
@@ -39,5 +44,16 @@ public static class AuthenticationSetup
         services.AddScoped<ICurrentUser, ClaimsCurrentUser>();
         services.AddScoped<IHotelScope, ClaimsHotelScope>();
         return services;
+    }
+
+    private static async Task EnsureSessionIsActiveAsync(TokenValidatedContext context)
+    {
+        var sessionClaim = context.Principal?.FindFirst(ZatyshokClaims.SessionId)?.Value;
+        var sessions = context.HttpContext.RequestServices.GetRequiredService<ISessionCheck>();
+        if (!Guid.TryParse(sessionClaim, out var sessionId)
+            || !await sessions.IsActiveAsync(sessionId, context.HttpContext.RequestAborted))
+        {
+            context.Fail("The session of the access token has ended.");
+        }
     }
 }

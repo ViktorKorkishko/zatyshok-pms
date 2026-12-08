@@ -14,6 +14,7 @@ public static class IdentityModule
         // Stateless, so one for the application.
         services.AddSingleton<PasswordHasher>();
         services.AddScoped<AuthService>();
+        services.AddScoped<ISessionCheck>(s => s.GetRequiredService<AuthService>());
         services.AddScoped<AccountService>();
         services.AddScoped<StaffAccountService>();
 

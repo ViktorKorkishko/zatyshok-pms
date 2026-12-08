@@ -16,8 +16,9 @@ namespace Zatyshok.Tests.Integration.Api;
 
 /// <summary>
 /// /api/v1/auth (FR-01, UC-02, NFR-07): sign-in of every role, the lockout after 5 failures, the rotation of
-/// refresh tokens with the end of a session whose old token comes again, logout, the idle end of a staff session
-/// and the audit of logins (FR-04). Tests that fail logins use accounts of their own.
+/// refresh tokens with the end of a session whose old token comes again, logout, the idle end of a staff session,
+/// the access token that stops working with its session and the audit of logins (FR-04). Tests that fail logins use
+/// accounts of their own.
 /// </summary>
 [Trait("Category", "Integration")]
 public class AuthApiTests(ApiFixture api) : IClassFixture<ApiFixture>
@@ -147,6 +148,33 @@ public class AuthApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task AccessTokenStopsWorkingAtOnceWhenItsSessionEnds()
+    {
+        var user = await CreateUserAsync();
+        var session = await LoginAsync(user.Email, Password);
+        var other = await LoginAsync(user.Email, Password);
+        var tab = WithAccessToken(session.AccessToken);
+        await (await tab.GetAsync("/api/v1/invoices")).AssertStatusAsync(HttpStatusCode.OK);
+
+        await (await api.Client.PostJsonAsync("/api/v1/auth/logout", new { refreshToken = session.RefreshToken })).AssertStatusAsync(HttpStatusCode.NoContent);
+
+        await Problem.ReadAsync(await tab.GetAsync("/api/v1/invoices"), HttpStatusCode.Unauthorized);
+        await (await WithAccessToken(other.AccessToken).GetAsync("/api/v1/invoices")).AssertStatusAsync(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task BlockedEmployeeLosesTheOpenSessionAtOnce()
+    {
+        var user = await CreateUserAsync();
+        var tab = WithAccessToken((await LoginAsync(user.Email, Password)).AccessToken);
+        await (await tab.GetAsync("/api/v1/invoices")).AssertStatusAsync(HttpStatusCode.OK);
+
+        await (await api.Client.PostAsync($"/api/v1/users/{user.Id}/block", null)).AssertStatusAsync(HttpStatusCode.OK);
+
+        await Problem.ReadAsync(await tab.GetAsync("/api/v1/invoices"), HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task StaffSessionEndsAfter30MinutesWithoutRequestsButAGuestOneLasts()
     {
         var staff = await LoginAsync((await CreateUserAsync()).Email, Password);
@@ -235,6 +263,13 @@ public class AuthApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return user;
+    }
+
+    private HttpClient WithAccessToken(string accessToken)
+    {
+        var client = api.CreateAnonymousClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+        return client;
     }
 
     private static JsonElement Payload(string jwt)
