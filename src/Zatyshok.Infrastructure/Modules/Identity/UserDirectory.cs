@@ -13,7 +13,7 @@ internal sealed class UserDirectory(ZatyshokDbContext db) : IUserDirectory
         var ids = userIds.Distinct().ToArray();
         return await db.Users.AsNoTracking()
             .Where(u => ids.Contains(u.Id) && u.Role.IsStaff)
-            .Select(u => new StaffMember(u.Id, u.FullName ?? u.Email, u.Role.Code, u.HotelId, u.Status == UserStatus.Active))
+            .Select(u => new StaffMember(u.Id, u.FullName ?? u.Email, u.Role.Code, u.HotelId, u.Status == UserStatus.Active, u.Email))
             .ToListAsync(cancellationToken);
     }
 
@@ -21,6 +21,6 @@ internal sealed class UserDirectory(ZatyshokDbContext db) : IUserDirectory
         => await db.Users.AsNoTracking()
             .Where(u => u.HotelId == hotelId && u.Role.Code == roleCode && u.Status == UserStatus.Active)
             .OrderBy(u => u.FullName)
-            .Select(u => new StaffMember(u.Id, u.FullName ?? u.Email, u.Role.Code, u.HotelId, true))
+            .Select(u => new StaffMember(u.Id, u.FullName ?? u.Email, u.Role.Code, u.HotelId, true, u.Email))
             .ToListAsync(cancellationToken);
 }

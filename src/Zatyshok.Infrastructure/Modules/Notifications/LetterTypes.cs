@@ -26,4 +26,10 @@ public static class LetterTypes
 
     /// <summary>Type of the related entity of an account letter.</summary>
     public const string UserEntity = "User";
+
+    /// <summary>A room went out of order, and its category has more bookings than rooms on some nights (UC-16 A2).</summary>
+    public const string RoomShortage = nameof(RoomShortage);
+
+    /// <summary>Type of the related entity of a letter about a fault.</summary>
+    public const string MaintenanceIssueEntity = "MaintenanceIssue";
 }

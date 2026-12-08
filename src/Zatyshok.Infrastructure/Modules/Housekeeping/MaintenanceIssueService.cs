@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Zatyshok.Domain.Common;
+using Zatyshok.Domain.Modules.Bookings.Contracts;
 using Zatyshok.Domain.Modules.Housekeeping;
+using Zatyshok.Domain.Modules.Housekeeping.Events;
 using Zatyshok.Domain.Modules.Identity.Contracts;
 using Zatyshok.Domain.Modules.Rooms.Contracts;
 using Zatyshok.Infrastructure.Common;
@@ -17,25 +19,36 @@ public record FaultReport(Guid RoomId, string Description, Guid? HousekeepingTas
 public record FaultFilter(Guid? HotelId, Guid? RoomId, bool? IsOpen);
 
 /// <summary>A fault with what other modules own: the room and its hotel, the names of the reporter and the resolver.</summary>
-public record FaultView(MaintenanceIssue Issue, Guid HotelId, string RoomNumber, string? ReportedByName, string? ResolvedByName);
+/// <param name="Shortage">
+/// Only right after the registration: the nights ahead that now have more bookings of the room's category than rooms
+/// (UC-16 A2); the managers of the hotel got a letter about them.
+/// </param>
+public record FaultView(
+    MaintenanceIssue Issue, Guid HotelId, string RoomNumber, string? ReportedByName, string? ResolvedByName, IReadOnlyList<ShortageNight>? Shortage = null);
 
 /// <summary>
 /// Faults of rooms (FR-30, UC-16). A fault puts a free room or one that needs cleaning out of order in the same
 /// transaction, under the rate lock of its pair «hotel – category», because the room leaves the availability (12.8.2);
 /// the room is out of order exactly while the fault is open (table 12.18). Fixing the fault returns the room to service
 /// as needing cleaning and creates a deep cleaning task (FR-27). A fault in an occupied room is written into the notes
-/// of the room instead (UC-16 A1, the endpoint of the room notes).
+/// of the room instead (UC-16 A1, the endpoint of the room notes). When the room was needed for bookings already made,
+/// the managers of the hotel are warned (UC-16 A2).
 /// </summary>
 public class MaintenanceIssueService(
     ZatyshokDbContext db,
     IHotelScope scope,
     IRoomInventory inventory,
+    IRoomCatalog catalog,
+    IAvailabilityService availability,
     IUserDirectory staff,
     ICurrentUser currentUser,
     KnownHotels knownHotels,
     TimeProvider time,
     ILogger<MaintenanceIssueService> logger)
 {
+    /// <summary>How far ahead a fault looks for nights left without a room for every booking (UC-16 A2: «the nearest dates»).</summary>
+    public const int ShortageHorizonNights = 30;
+
     public async Task<PagedList<FaultView>> ListAsync(FaultFilter filter, PageRequest page, CancellationToken cancellationToken)
     {
         var query = db.MaintenanceIssues.AsNoTracking();
@@ -74,7 +87,9 @@ public class MaintenanceIssueService(
 
     /// <summary>
     /// Registers a fault: Free or Dirty → OutOfOrder (FR-30, UC-16). An occupied room is not put out of order (409 with
-    /// the advice to write the fault into its notes, UC-16 A1), nor a room pre-assigned to a booking.
+    /// the advice to write the fault into its notes, UC-16 A1), nor a room pre-assigned to a booking. If the category
+    /// now has more bookings than rooms on some of the next <see cref="ShortageHorizonNights"/> nights, the managers
+    /// get a letter in the same transaction and the result lists those nights (UC-16 A2).
     /// </summary>
     public async Task<FaultView> RegisterAsync(FaultReport report, CancellationToken cancellationToken)
     {
@@ -87,6 +102,7 @@ public class MaintenanceIssueService(
 
         // Created before the transaction: a repetition after a failed commit registers the same fault (10.2.2).
         var issue = new MaintenanceIssue(room.Id, report.Description, ReporterId(), Now(), report.HousekeepingTaskId);
+        IReadOnlyList<ShortageNight> shortage = [];
         await db.ExecuteInTransactionAsync(
             async ct =>
             {
@@ -94,13 +110,30 @@ public class MaintenanceIssueService(
                 await inventory.MarkRoomOutOfOrderAsync(room.Id, ct);
                 db.MaintenanceIssues.Add(issue);
                 await db.SaveChangesAsync(ct);
+
+                // Counted after the save, so the room is no longer among those to sell; the rate lock keeps the
+                // bookings of the pair as they are until the commit.
+                shortage = await FindShortageAsync(room, ct);
+                if (shortage.Count > 0)
+                {
+                    await WarnOfShortageAsync(issue, room, shortage, ct);
+                    await db.SaveChangesAsync(ct);
+                }
+
                 return issue;
             },
             ct => db.MaintenanceIssues.AnyAsync(i => i.Id == issue.Id, ct),
             cancellationToken);
 
         logger.LogInformation("Fault {IssueId} registered: room {RoomId} is out of order.", issue.Id, room.Id);
-        return await GetAsync(issue.Id, cancellationToken);
+        if (shortage.Count > 0)
+        {
+            logger.LogWarning(
+                "Fault {IssueId}: the category of room {RoomId} has more bookings than rooms on {Nights} night(s) from {FirstNight}.",
+                issue.Id, room.Id, shortage.Count, shortage[0].Night);
+        }
+
+        return await GetAsync(issue.Id, cancellationToken) with { Shortage = shortage };
     }
 
     /// <summary>
@@ -128,6 +161,19 @@ public class MaintenanceIssueService(
 
         logger.LogInformation("Fault {IssueId} resolved: the room returns to service.", id);
         return await GetAsync(id, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<ShortageNight>> FindShortageAsync(RoomInfo room, CancellationToken cancellationToken)
+        => (await availability.FindShortagesAsync(room.HotelId, room.RoomCategoryId, ShortageHorizonNights, cancellationToken))
+            .Select(n => new ShortageNight(n.Night, n.Rooms, n.Bookings))
+            .ToList();
+
+    private async Task WarnOfShortageAsync(MaintenanceIssue issue, RoomInfo room, IReadOnlyList<ShortageNight> shortage, CancellationToken cancellationToken)
+    {
+        var hotel = await catalog.FindHotelAsync(room.HotelId, cancellationToken)
+            ?? throw new InvalidOperationException($"Hotel {room.HotelId} of room {room.Id} not found.");
+        var category = (await catalog.GetCategoriesAsync(cancellationToken)).Single(c => c.Id == room.RoomCategoryId);
+        issue.WarnOfShortage(hotel.Id, hotel.Name, category.Name, room.Number, shortage, Now());
     }
 
     // Only signed-in staff reach these endpoints; the table requires the author (12.3.5).

@@ -5,13 +5,16 @@ using Zatyshok.Api.Common.Paging;
 using Zatyshok.Api.Modules.Housekeeping;
 using Zatyshok.Api.Modules.Rooms;
 using Zatyshok.Domain.Modules.Housekeeping;
+using Zatyshok.Domain.Modules.Identity.Contracts;
 using Zatyshok.Domain.Modules.Rooms;
+using Zatyshok.Infrastructure.Modules.Notifications;
 
 namespace Zatyshok.Tests.Integration.Api;
 
 /// <summary>
 /// /api/v1/maintenance-issues (FR-30, UC-16): a fault puts a room out of order under the rate lock, its resolution
-/// returns the room to service with a deep cleaning; an occupied room is not put out of order (UC-16 A1).
+/// returns the room to service with a deep cleaning; an occupied room is not put out of order (UC-16 A1); a room needed
+/// for bookings already made warns the managers of the hotel (UC-16 A2).
 /// </summary>
 [Trait("Category", "Integration")]
 public class MaintenanceIssuesApiTests(ApiFixture api) : IClassFixture<ApiFixture>
@@ -47,6 +50,67 @@ public class MaintenanceIssuesApiTests(ApiFixture api) : IClassFixture<ApiFixtur
             (room.Id, HousekeepingTaskType.Deep, HousekeepingTaskStatus.New, (Guid?)null, "Після усунення несправності: Протікає змішувач у ванній."),
             (task.RoomId, task.Type, task.Status, task.CreatedByUserId, task.Notes));
         Assert.Empty((await ListAsync($"hotelId={hotel.Hotel.Id}&isOpen=true")).Items);
+    }
+
+    [Fact]
+    public async Task FaultThatLeavesBookingsWithoutARoomWarnsTheManagersOfTheHotel()
+    {
+        var hotel = await CreateHotelAsync(roomCount: 2);
+        var today = hotel.Today;
+        await using (var db = api.CreateDbContext())
+        {
+            // Nights from today: +1 has one booking, +2 has two — as many as there are rooms.
+            foreach (var (checkIn, nights) in new[] { (today.AddDays(1), 2), (today.AddDays(2), 1) })
+            {
+                var booking = TestData.NewBooking(hotel, checkIn, nights);
+                booking.Confirm(null, DateTime.UtcNow);
+                db.Bookings.Add(booking);
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var manager = await CreateStaffAsync(hotel.Hotel.Id, RoleCodes.HotelManager, "Мельник Олена Петрівна");
+        var blockedManager = await CreateStaffAsync(hotel.Hotel.Id, RoleCodes.HotelManager, "Заблокований Менеджер", block: true);
+        var housekeeper = await CreateStaffAsync(hotel.Hotel.Id, RoleCodes.Housekeeper, "Бондар Галина Степанівна");
+
+        var issue = await RegisterAsync(hotel.Rooms[0].Id);
+
+        var night = Assert.Single(issue.Shortage);
+        Assert.Equal((today.AddDays(2), 1, 2), (night.Night, night.Rooms, night.Bookings));
+        Assert.Empty((await GetAsync(issue.Id)).Shortage);
+
+        await using var check = api.CreateDbContext();
+        var letter = Assert.Single(await check.OutboxMessages.Where(m => m.RelatedEntityId == issue.Id).ToListAsync());
+        Assert.Equal((LetterTypes.RoomShortage, manager.Email, LetterTypes.MaintenanceIssueEntity), (letter.Type, letter.Recipient, letter.RelatedEntityType));
+        Assert.NotEqual(blockedManager.Email, letter.Recipient);
+        Assert.NotEqual(housekeeper.Email, letter.Recipient);
+        Assert.Contains("Доброго дня, Мельник Олена Петрівна!", letter.Body);
+        Assert.Contains($"Номер {hotel.Rooms[0].Number} (категорія «{hotel.Category.Name}»)", letter.Body);
+        Assert.Contains($"- з {today.AddDays(2):dd.MM.yyyy} на {today.AddDays(3):dd.MM.yyyy}: бронювань 2, номерів 1", letter.Body);
+        Assert.Contains("Не працює кондиціонер.", letter.Body);
+        Assert.Contains("/maintenance", letter.Body);
+    }
+
+    [Fact]
+    public async Task FaultThatLeavesEveryBookingARoomWarnsNobody()
+    {
+        var hotel = await CreateHotelAsync(roomCount: 2);
+        await using (var db = api.CreateDbContext())
+        {
+            var booking = TestData.NewBooking(hotel, hotel.Today.AddDays(1), 2);
+            booking.Confirm(null, DateTime.UtcNow);
+            db.Bookings.Add(booking);
+            await db.SaveChangesAsync();
+        }
+
+        await CreateStaffAsync(hotel.Hotel.Id, RoleCodes.HotelManager, "Мельник Олена Петрівна");
+
+        var issue = await RegisterAsync(hotel.Rooms[0].Id);
+
+        Assert.Empty(issue.Shortage);
+        await using var check = api.CreateDbContext();
+        Assert.False(await check.OutboxMessages.AnyAsync(m => m.RelatedEntityId == issue.Id));
     }
 
     [Fact]
@@ -172,10 +236,23 @@ public class MaintenanceIssuesApiTests(ApiFixture api) : IClassFixture<ApiFixtur
     private async Task<RoomResponse> RoomAsync(Guid roomId)
         => await (await api.Client.GetAsync($"/api/v1/rooms/{roomId}")).ReadAsync<RoomResponse>();
 
-    private async Task<TestHotel> CreateHotelAsync()
+    private async Task<TestHotel> CreateHotelAsync(int roomCount = 1)
     {
         await using var db = api.CreateDbContext();
-        return await TestData.CreateHotelAsync(db);
+        return await TestData.CreateHotelAsync(db, roomCount);
+    }
+
+    private async Task<Domain.Modules.Identity.User> CreateStaffAsync(Guid hotelId, string roleCode, string fullName, bool block = false)
+    {
+        await using var db = api.CreateDbContext();
+        var user = await TestData.CreateHotelStaffAsync(db, roleCode, hotelId, fullName, "!test");
+        if (block)
+        {
+            user.Block();
+            await db.SaveChangesAsync();
+        }
+
+        return user;
     }
 
     private async Task ChangeRoomAsync(Guid roomId, Action<Room> change)
