@@ -18,4 +18,7 @@ public sealed class OutboxSettings
 
     /// <summary>Delay after the first failed attempt; it doubles after each next one.</summary>
     public TimeSpan RetryDelay { get; init; } = OutboxMessage.DefaultRetryDelay;
+
+    /// <summary>How long sent and failed letters are kept before the scheduled deletion (table 12.13: 90 days).</summary>
+    public TimeSpan Retention { get; init; } = TimeSpan.FromDays(90);
 }

@@ -5,6 +5,7 @@ using Zatyshok.Domain.Modules.Bookings.Events;
 using Zatyshok.Domain.Modules.Identity.Events;
 using Zatyshok.Domain.Modules.Notifications.Contracts;
 using Zatyshok.Infrastructure.Modules.Notifications.Sending;
+using Zatyshok.Infrastructure.Scheduling;
 
 namespace Zatyshok.Infrastructure.Modules.Notifications;
 
@@ -38,6 +39,9 @@ public static class NotificationsModule
         services.AddOptions<OutboxSettings>().BindConfiguration(OutboxSettings.Section);
         services.AddScoped<ILetterSender, SmtpLetterSender>();
         services.AddScoped<OutboxDispatcher>();
+
+        // Table 12.13: the Worker deletes the letters after their retention period.
+        services.AddScheduledJob<OutboxRetentionJob>(OutboxRetentionJob.Name);
         return services;
     }
 }

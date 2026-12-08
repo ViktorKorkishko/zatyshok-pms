@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Zatyshok.Domain.Modules.Audit.Contracts;
+using Zatyshok.Infrastructure.Scheduling;
 
 namespace Zatyshok.Infrastructure.Modules.Audit;
 
@@ -13,6 +14,9 @@ public static class AuditModule
     {
         services.AddScoped<IAuditTrail, AuditTrail>();
         services.AddScoped<AuditLogService>();
+
+        // NFR-10: the Worker deletes the entries older than 3 years.
+        services.AddScheduledJob<AuditRetentionJob>(AuditRetentionJob.Name);
         return services;
     }
 }
