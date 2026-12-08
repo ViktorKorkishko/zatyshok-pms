@@ -58,6 +58,7 @@ const issue = (overrides: Partial<MaintenanceIssue> = {}): MaintenanceIssue => (
   resolvedByName: null,
   resolvedAtUtc: null,
   resolutionNote: null,
+  shortage: [],
   ...overrides,
 })
 
@@ -175,6 +176,36 @@ describe('MaintenancePage', () => {
     expect(await screen.findByText(/Номер 201 повернуто в експлуатацію/)).toBeInTheDocument()
     expect(fake.called('POST', '/api/v1/maintenance-issues/m-1/resolve')[0].body).toEqual({ resolutionNote: 'Замінено картридж.' })
     expect(fake.called('GET', '/api/v1/maintenance-issues')[0].query.get('isOpen')).toBe('true')
+  })
+
+  it('keeps the dialog open with the nights left without a room after a fault', async () => {
+    signIn({ role: 'HotelManager' })
+    const fake = mockApi({
+      'GET /api/v1/hotels': hotels,
+      'GET /api/v1/maintenance-issues': page([]),
+      'GET /api/v1/rooms': page([room()]),
+      'POST /api/v1/maintenance-issues': () =>
+        json(201, issue({ roomId: 'r-102', roomNumber: '102', housekeepingTaskId: null, shortage: [{ night: '2026-12-20', rooms: 1, bookings: 2 }] })),
+    })
+    renderApp('/maintenance')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Повідомити про несправність' }))
+    const form = screen.getByRole('dialog', { name: 'Несправність номера' })
+    await within(form).findByRole('option', { name: /^102/ })
+    await userEvent.selectOptions(within(form).getByLabelText('Номер'), 'r-102')
+    await userEvent.type(within(form).getByLabelText('Що несправно'), 'Не працює кондиціонер.')
+    await userEvent.click(within(form).getByRole('button', { name: 'Вивести на ремонт' }))
+
+    const warning = await screen.findByRole('dialog', { name: 'Номер 102 виведено на ремонт' })
+    expect(within(warning).getByText(/на 1 ніч з найближчих 30/)).toBeInTheDocument()
+    expect(within(warning).getByRole('row', { name: '20.12.2026 – 21.12.2026 2 1' })).toBeInTheDocument()
+    expect(fake.called('POST', '/api/v1/maintenance-issues')[0].body).toEqual({
+      roomId: 'r-102',
+      description: 'Не працює кондиціонер.',
+      housekeepingTaskId: null,
+    })
+    await userEvent.click(within(warning).getByRole('button', { name: 'Зрозуміло' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows the housekeeper the faults without the return to service', async () => {

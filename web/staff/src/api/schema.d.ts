@@ -5230,6 +5230,10 @@ export interface paths {
          *     Зайнятий номер з експлуатації не виводять: опис несправності дописують у його примітки
          *     (`POST /api/v1/rooms/{id}/notes`, UC-16 А1). З заброньованого номера спершу знімають призначення на рецепції.
          *
+         *     Якщо через виведення номера на якісь із найближчих 30 ночей підтверджених бронювань його категорії стало більше,
+         *     ніж номерів, відповідь перелічує ці ночі в `shortage`, а кожен менеджер готелю отримує лист-попередження
+         *     (UC-16 А2). Несправність реєструється в будь-якому разі: номер справді не можна продати.
+         *
          *     **Ролі:** покоївка, старша покоївка, менеджер готелю.
          */
         post: {
@@ -12450,6 +12454,12 @@ export interface components {
             resolvedAtUtc: string | null;
             /** @description Що зроблено. */
             resolutionNote: string | null;
+            /**
+             * @description Лише у відповіді на реєстрацію: ночі найближчих 30 днів, на які підтверджених бронювань категорії номера тепер
+             *     більше, ніж номерів, які можна продати (UC-16 А2); менеджерам готелю надіслано лист. Порожній, якщо нестачі
+             *     немає, і в усіх інших відповідях.
+             */
+            shortage: components["schemas"]["ShortageNightResponse"][];
         };
         /** @description Одна сторінка списку. */
         MaintenanceIssueResponsePagedResponse: {
@@ -13683,6 +13693,27 @@ export interface components {
             refreshTokenExpiresAtUtc: string;
             /** @description Користувач сесії. */
             user: components["schemas"]["SignedInUserResponse"];
+        };
+        /** @description Ніч, на яку бронювань категорії більше, ніж номерів (UC-16 А2). */
+        ShortageNightResponse: {
+            /**
+             * Format: date
+             * @description Ніч: дата її початку за календарем готелю.
+             * @example 2026-12-12
+             */
+            night: string;
+            /**
+             * Format: int32
+             * @description Номерів категорії, які можна продати: діючі й не на ремонті.
+             * @example 4
+             */
+            rooms: number;
+            /**
+             * Format: int32
+             * @description Підтверджених бронювань і проживань категорії на цю ніч.
+             * @example 5
+             */
+            bookings: number;
         };
         /** @description Користувач, який увійшов: роль та область видимості визначають доступні дії (FR-02). */
         SignedInUserResponse: {

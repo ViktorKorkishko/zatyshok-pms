@@ -5,7 +5,7 @@ import { fieldError } from '../../api/errors'
 import { useRefresh } from '../../api/invalidate'
 import { useHotelRooms } from '../../api/lookups'
 import type { MaintenanceIssue } from '../../api/types'
-import { roomStatusNames } from '../../format'
+import { addDays, formatDate, nightsWord, roomStatusNames } from '../../format'
 import { ErrorAlert, Field, Notice } from '../../ui/controls'
 import { Dialog } from '../../ui/Dialog'
 import { useToast } from '../../ui/toasts'
@@ -21,13 +21,15 @@ interface ReportIssueDialogProps {
 
 /**
  * A fault of a room (FR-30, UC-16): the room goes out of order and out of the availability until the fault is
- * removed. Only a free room or one that needs cleaning can go out of order; the API says why another cannot.
+ * removed. Only a free room or one that needs cleaning can go out of order; the API says why another cannot. When the
+ * category is now short of rooms for bookings already made, the dialog stays open with those nights (UC-16 A2).
  */
 export function ReportIssueDialog({ room, taskId, onReported, onClose }: ReportIssueDialogProps) {
   const refresh = useRefresh()
   const toast = useToast()
   const rooms = useHotelRooms(undefined, { enabled: !room })
   const [roomId, setRoomId] = useState(room?.id ?? '')
+  const [shortOf, setShortOf] = useState<MaintenanceIssue | null>(null)
   const candidates = (rooms.data ?? []).filter((r) => r.status === 'Free' || r.status === 'Dirty')
   const report = useMutation({
     mutationFn: (description: string) =>
@@ -40,9 +42,17 @@ export function ReportIssueDialog({ room, taskId, onReported, onClose }: ReportI
       await refresh('rooms', 'issues', 'tasks', 'front-desk')
       toast(`Номер ${issue.roomNumber} виведено на ремонт.`)
       onReported?.()
-      onClose()
+      if (issue.shortage.length > 0) {
+        setShortOf(issue)
+      } else {
+        onClose()
+      }
     },
   })
+
+  if (shortOf) {
+    return <ShortageWarning issue={shortOf} onClose={onClose} />
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -84,6 +94,50 @@ export function ReportIssueDialog({ room, taskId, onReported, onClose }: ReportI
           </button>
         </div>
       </form>
+    </Dialog>
+  )
+}
+
+/** The warning of UC-16 A2: the nights on which the category now has more bookings than rooms to sell. */
+function ShortageWarning({ issue, onClose }: { issue: MaintenanceIssue; onClose: () => void }) {
+  const count = issue.shortage.length
+  return (
+    <Dialog title={`Номер ${issue.roomNumber} виведено на ремонт`} onClose={onClose}>
+      <div className="form-stack">
+        <Notice tone="warning">
+          Номерів цієї категорії тепер менше, ніж підтверджених бронювань: на {count} {nightsWord(count)} з найближчих 30 комусь із
+          гостей може не вистачити номера. Менеджерам готелю надіслано лист.
+        </Notice>
+        <div className="table-wrap">
+          <table>
+            <caption className="visually-hidden">Ночі, на які не вистачає номерів</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ніч</th>
+                <th scope="col">Бронювань</th>
+                <th scope="col">Номерів</th>
+              </tr>
+            </thead>
+            <tbody>
+              {issue.shortage.map((night) => (
+                <tr key={night.night}>
+                  <td>
+                    {formatDate(night.night)} – {formatDate(addDays(night.night, 1))}
+                  </td>
+                  <td>{night.bookings}</td>
+                  <td>{night.rooms}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted">Знайдіть цим гостям номер іншої категорії (апгрейд під час заселення) або домовтеся про швидший ремонт.</p>
+        <div className="form-actions">
+          <button type="button" className="btn btn-primary" onClick={onClose}>
+            Зрозуміло
+          </button>
+        </div>
+      </div>
     </Dialog>
   )
 }
