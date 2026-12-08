@@ -32,6 +32,12 @@ internal sealed class GuestDirectory(ZatyshokDbContext db) : IGuestDirectory
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<Guid?> FindGuestIdByUserAsync(Guid userId, CancellationToken cancellationToken)
+        => await db.Guests.AsNoTracking()
+            .Where(g => g.UserId == userId)
+            .Select(g => (Guid?)g.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
     public async Task<CorporateClientInfo?> FindCorporateClientAsync(Guid corporateClientId, CancellationToken cancellationToken)
         => await db.CorporateClients.AsNoTracking()
             .Where(c => c.Id == corporateClientId)

@@ -23,6 +23,9 @@ public record NewBookingData(
     string? Wishes,
     bool ConfirmedByGuest);
 
+/// <summary>A booking the guest makes on the portal for the own profile (FR-11, UC-04 step 4).</summary>
+public record GuestBookingData(Guid HotelId, Guid RoomCategoryId, DateOnly CheckIn, DateOnly CheckOut, int GuestsCount, string? Wishes);
+
 /// <summary>The fields of FR-14 that a change replaces; the hotel and the guest of a booking do not change.</summary>
 public record BookingChangeData(DateOnly CheckIn, DateOnly CheckOut, Guid RoomCategoryId, int GuestsCount, string? Wishes);
 
@@ -60,6 +63,10 @@ public record BookingView(
 /// Every query is limited by the hotel scope (FR-02, 9.6): a receptionist books and sees only the own hotel. The
 /// letters to the guest (FR-39) are queued by Notifications from the events of the booking, in the same transaction.
 /// </para>
+/// <para>
+/// The «Own» methods are those of a guest signed in on the portal (FR-11, FR-14, FR-15, FR-18): the guest is the
+/// profile of the signed-in account, never a value of the request, and a booking of another guest is not found.
+/// </para>
 /// </summary>
 public class BookingService(
     ZatyshokDbContext db,
@@ -86,6 +93,34 @@ public class BookingService(
             throw new InvalidRequestException(nameof(NewBookingData.Source), "Джерело «Portal» — лише для бронювань, які гість створює на порталі.");
         }
 
+        return await CreateCoreAsync(data, cancellationToken);
+    }
+
+    /// <summary>
+    /// A booking of the signed-in guest on the portal (FR-11, UC-04 step 6): the availability is checked again under
+    /// the rate lock, and the booking is created and confirmed at once, so the history has both records and the
+    /// guest gets the letter with the terms.
+    /// </summary>
+    public async Task<BookingView> CreateOwnAsync(GuestBookingData data, CancellationToken cancellationToken)
+    {
+        var guestId = await OwnGuestIdAsync(cancellationToken);
+        return await CreateCoreAsync(
+            new NewBookingData(
+                data.HotelId,
+                data.RoomCategoryId,
+                guestId,
+                CorporateClientId: null,
+                data.CheckIn,
+                data.CheckOut,
+                data.GuestsCount,
+                BookingSource.Portal,
+                data.Wishes,
+                ConfirmedByGuest: true),
+            cancellationToken);
+    }
+
+    private async Task<BookingView> CreateCoreAsync(NewBookingData data, CancellationToken cancellationToken)
+    {
         var guest = await guests.FindGuestAsync(data.GuestId, cancellationToken) ?? throw new NotFoundException("Профіль гостя не знайдено.");
         if (data.CorporateClientId is { } corporateClientId)
         {
@@ -180,12 +215,19 @@ public class BookingService(
     /// bookings, UC-11); new nights and a new category take the current tariff. A new check-in moves the
     /// cancellation deadline (FR-15). The history gets the old and new value of every changed field.
     /// </summary>
-    public async Task<BookingView> ChangeAsync(Guid id, BookingChangeData data, CancellationToken cancellationToken)
+    public Task<BookingView> ChangeAsync(Guid id, BookingChangeData data, CancellationToken cancellationToken)
+        => ChangeCoreAsync(id, data, ownerGuestId: null, cancellationToken);
+
+    /// <summary>The same change of an own booking by the guest on the portal (FR-14, UC-06).</summary>
+    public async Task<BookingView> ChangeOwnAsync(Guid id, BookingChangeData data, CancellationToken cancellationToken)
+        => await ChangeCoreAsync(id, data, await OwnGuestIdAsync(cancellationToken), cancellationToken);
+
+    private async Task<BookingView> ChangeCoreAsync(Guid id, BookingChangeData data, Guid? ownerGuestId, CancellationToken cancellationToken)
     {
         await db.ExecuteInTransactionAsync(
             async ct =>
             {
-                var booking = await FindAsync(id, ct);
+                var booking = await FindAsync(id, ownerGuestId, ct);
                 booking.EnsureCanChange();
 
                 var hotel = await FindHotelAsync(booking.HotelId, ct);
@@ -232,7 +274,7 @@ public class BookingService(
             cancellationToken);
 
         logger.LogInformation("Booking {BookingId} changed.", id);
-        return await GetAsync(id, cancellationToken);
+        return await GetCoreAsync(id, ownerGuestId, cancellationToken);
     }
 
     /// <summary>
@@ -263,10 +305,69 @@ public class BookingService(
         return await GetAsync(id, cancellationToken);
     }
 
-    /// <summary>The card of a booking (FR-18): the booking with its nights, history (FR-17) and the names of other modules.</summary>
-    public async Task<BookingView> GetAsync(Guid id, CancellationToken cancellationToken)
+    /// <summary>
+    /// The guest cancels an own New or Confirmed booking on the portal, without a reason, but only before the free
+    /// cancellation deadline (FR-15, UC-07). Later the guest is sent to the hotel with its contacts (UC-07 A1).
+    /// </summary>
+    public async Task<BookingView> CancelOwnAsync(Guid id, CancellationToken cancellationToken)
     {
-        var booking = await Scoped(db.Bookings.AsNoTracking())
+        var ownerGuestId = await OwnGuestIdAsync(cancellationToken);
+        await db.ExecuteInTransactionAsync(
+            async ct =>
+            {
+                var booking = await FindAsync(id, ownerGuestId, ct);
+                var now = Now();
+                if (booking.Status is BookingStatus.New or BookingStatus.Confirmed && now >= booking.FreeCancellationUntilUtc)
+                {
+                    throw new DomainException(TooLateToCancel(booking, await FindHotelAsync(booking.HotelId, ct)));
+                }
+
+                var roomId = booking.RoomId;
+                booking.Cancel(null, byGuest: true, AuthorUserId, now);
+                if (roomId is { } room)
+                {
+                    await inventory.ReleaseReservedRoomAsync(room, ct);
+                }
+
+                await db.SaveChangesAsync(ct);
+                return booking;
+            },
+            ct => db.Bookings.AnyAsync(b => b.Id == id && b.Status == BookingStatus.Cancelled, ct),
+            cancellationToken);
+
+        logger.LogInformation("Booking {BookingId} cancelled by the guest.", id);
+        return await GetCoreAsync(id, ownerGuestId, cancellationToken);
+    }
+
+    /// <summary>The card of a booking (FR-18): the booking with its nights, history (FR-17) and the names of other modules.</summary>
+    public Task<BookingView> GetAsync(Guid id, CancellationToken cancellationToken)
+        => GetCoreAsync(id, ownerGuestId: null, cancellationToken);
+
+    /// <summary>The card of an own booking of the guest, with its history (FR-17, FR-18).</summary>
+    public async Task<BookingView> GetOwnAsync(Guid id, CancellationToken cancellationToken)
+        => await GetCoreAsync(id, await OwnGuestIdAsync(cancellationToken), cancellationToken);
+
+    /// <summary>The own bookings of the guest (FR-18, UC-20), the latest check-ins first.</summary>
+    public async Task<PagedList<BookingView>> ListOwnAsync(BookingStatus? status, PageRequest page, CancellationToken cancellationToken)
+    {
+        var guestId = await OwnGuestIdAsync(cancellationToken);
+        var query = db.Bookings.AsNoTracking().IgnoreAutoIncludes().Where(b => b.GuestId == guestId);
+        if (status is { } wanted)
+        {
+            query = query.Where(b => b.Status == wanted);
+        }
+
+        var bookings = await query
+            .OrderByDescending(b => b.CheckInDate).ThenByDescending(b => b.Number)
+            .ToPagedListAsync(page, cancellationToken);
+
+        var views = await ToViewsAsync(bookings.Items, cancellationToken);
+        return new PagedList<BookingView>(views, bookings.Page, bookings.PageSize, bookings.TotalCount);
+    }
+
+    private async Task<BookingView> GetCoreAsync(Guid id, Guid? ownerGuestId, CancellationToken cancellationToken)
+    {
+        var booking = await Owned(Scoped(db.Bookings.AsNoTracking()), ownerGuestId)
             .Include(b => b.History)
             .AsSplitQuery()
             .SingleOrDefaultAsync(b => b.Id == id, cancellationToken)
@@ -472,8 +573,30 @@ public class BookingService(
     private IQueryable<Booking> Scoped(IQueryable<Booking> bookings)
         => scope.HotelId is { } hotelId ? bookings.Where(b => b.HotelId == hotelId) : bookings;
 
-    private async Task<Booking> FindAsync(Guid id, CancellationToken cancellationToken)
-        => await Scoped(db.Bookings).SingleOrDefaultAsync(b => b.Id == id, cancellationToken) ?? throw NotFound();
+    // The bookings of the guest of the portal; null is a staff request, limited by the hotel scope only.
+    private static IQueryable<Booking> Owned(IQueryable<Booking> bookings, Guid? ownerGuestId)
+        => ownerGuestId is { } guestId ? bookings.Where(b => b.GuestId == guestId) : bookings;
+
+    private Task<Booking> FindAsync(Guid id, CancellationToken cancellationToken) => FindAsync(id, ownerGuestId: null, cancellationToken);
+
+    private async Task<Booking> FindAsync(Guid id, Guid? ownerGuestId, CancellationToken cancellationToken)
+        => await Owned(Scoped(db.Bookings), ownerGuestId).SingleOrDefaultAsync(b => b.Id == id, cancellationToken) ?? throw NotFound();
+
+    /// <summary>The profile of the signed-in guest (UC-01): a portal account without one cannot book.</summary>
+    private async Task<Guid> OwnGuestIdAsync(CancellationToken cancellationToken)
+    {
+        var guestId = currentUser.UserId is { } userId ? await guests.FindGuestIdByUserAsync(userId, cancellationToken) : null;
+        return guestId ?? throw new NotFoundException("Профіль гостя не знайдено.");
+    }
+
+    // UC-07 A1: after the deadline only the hotel cancels; the guest gets its contacts.
+    private static string TooLateToCancel(Booking booking, HotelInfo hotel)
+    {
+        var deadline = TimeZones.ToLocal(booking.FreeCancellationUntilUtc, hotel.TimeZoneId);
+        var contacts = string.Join(", ", new[] { hotel.Phone, hotel.Email }.Where(c => !string.IsNullOrWhiteSpace(c)));
+        return $"Граничний термін безкоштовного скасування минув ({deadline:HH\\:mm dd.MM.yyyy} за часом готелю). "
+            + $"Скасувати бронювання можна лише через готель «{hotel.Name}»" + (contacts.Length > 0 ? $": {contacts}." : ".");
+    }
 
     private DateTime Now() => time.GetUtcNow().UtcDateTime;
 
