@@ -7,7 +7,7 @@ const apiUrl = process.env.ZATYSHOK_API_URL ?? 'http://localhost:5084'
 
 export default defineConfig({
   plugins: [react()],
-  server: { port: 5173, proxy: { '/api': apiUrl } },
+  server: { port: 5174, strictPort: true, proxy: { '/api': apiUrl } },
   preview: { port: 4173, proxy: { '/api': apiUrl } },
   test: {
     environment: 'jsdom',

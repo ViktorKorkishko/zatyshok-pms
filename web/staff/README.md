@@ -10,7 +10,7 @@
 ```bash
 cd web/staff
 npm ci
-npm run dev        # http://localhost:5173, запити /api Vite передає на API
+npm run dev        # http://localhost:5174, запити /api Vite передає на API
 ```
 
 Інша адреса API: змінна `ZATYSHOK_API_URL`, наприклад `ZATYSHOK_API_URL=http://localhost:8080 npm run dev`.
