@@ -395,7 +395,7 @@ fieldset.plain {
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 12px 16px;
   align-items: start;
 }
@@ -659,8 +659,12 @@ tfoot td {
 
 .tile-value {
   font-size: 1.6rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.tile-hero .tile-value {
+  font-size: 3rem;
+  line-height: 1.1;
 }
 
 .chips {
@@ -1037,4 +1041,172 @@ pre.json {
 
 .pre-line {
   white-space: pre-line;
+}
+
+/* ---------- Reports: one series hue per role, validated for colour vision deficiency ---------- */
+
+.report {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-track: #cce3fd;
+  --chart-grid: #ece7e1;
+  --chart-axis: #c9bfb3;
+}
+
+.report-body {
+  transition: opacity 0.15s;
+}
+
+.report-body.is-stale {
+  opacity: 0.5;
+}
+
+.report .filters .field {
+  width: 160px;
+}
+
+.report .tiles {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.tile-hero {
+  grid-column: span 2;
+}
+
+.preset-chips {
+  margin-bottom: 0;
+  align-self: flex-end;
+  padding-bottom: 6px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.section-head .chips {
+  margin-bottom: 8px;
+}
+
+.chart {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 16px 6px 0;
+}
+
+.chart:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chart svg {
+  display: block;
+}
+
+.chart-grid {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart-baseline {
+  stroke: var(--chart-axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart-axis {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-hit {
+  fill: transparent;
+}
+
+.chart-column.active path {
+  opacity: 0.75;
+}
+
+.chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  padding: 6px 10px;
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+
+.chart-tooltip-value {
+  font-size: 1rem;
+}
+
+.chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-tooltip-key {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.legend {
+  list-style: none;
+  margin: 0 0 8px 64px;
+  padding: 0;
+  display: flex;
+  gap: 16px;
+  font-size: 0.85rem;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.meter-cell {
+  width: 40%;
+  min-width: 140px;
+}
+
+.meter-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--series-track);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--series-1);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

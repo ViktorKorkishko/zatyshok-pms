@@ -13,6 +13,7 @@ import { GuestsPage } from '../features/guests/GuestsPage'
 import { HousekeepingPage } from '../features/housekeeping/HousekeepingPage'
 import { MyTasksPage } from '../features/housekeeping/MyTasksPage'
 import { MaintenancePage } from '../features/maintenance/MaintenancePage'
+import { ReportsPage } from '../features/reports/ReportsPage'
 import { RoomsPage } from '../features/rooms/RoomsPage'
 import { ToastProvider } from '../ui/toasts'
 import { Home, NotFound, RequireAuth, RequirePermission } from './guards'
@@ -32,6 +33,7 @@ const pages: { path: string; permission: Permission; element: ReactNode }[] = [
   { path: 'maintenance', permission: 'viewIssues', element: <MaintenancePage /> },
   { path: 'invoices', permission: 'viewInvoices', element: <InvoicesPage /> },
   { path: 'invoices/:id', permission: 'viewInvoices', element: <InvoicePage /> },
+  { path: 'reports', permission: 'viewOccupancy', element: <ReportsPage /> },
 ]
 
 export function AppRoutes() {

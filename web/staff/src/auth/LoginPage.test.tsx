@@ -1,7 +1,7 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { json, mockApi, renderApp } from '../test/api'
+import { hotels, json, mockApi, renderApp } from '../test/api'
 import { sessionStore } from './session'
 
 const session = (role: string, isStaff = true, mustChangePassword = false) => ({
@@ -20,12 +20,17 @@ async function signInWith(email: string, password: string) {
 
 describe('LoginPage', () => {
   it('opens the start page of the role after the sign-in', async () => {
-    const fake = mockApi({ 'POST /api/v1/auth/login': () => json(200, session('Executive')) })
+    const fake = mockApi({
+      'POST /api/v1/auth/login': () => json(200, session('Executive')),
+      'GET /api/v1/hotels': hotels,
+      'GET /api/v1/reports/occupancy': () => json(500, { title: 'Збій' }),
+    })
     renderApp('/login')
 
     await signInWith('executive@zatyshok.ua', 'Zatyshok2026!')
 
-    await waitFor(() => expect(sessionStore.get()?.user.role).toBe('Executive'))
+    expect(await screen.findByRole('heading', { name: 'Звіти' })).toBeInTheDocument()
+    expect(sessionStore.get()?.user.role).toBe('Executive')
     expect(fake.called('POST', '/api/v1/auth/login')[0].body).toEqual({
       email: 'executive@zatyshok.ua',
       password: 'Zatyshok2026!',
