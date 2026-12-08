@@ -98,7 +98,7 @@ export const roomStatusNames: Record<RoomStatus, string> = {
   Free: 'Вільний',
   Reserved: 'Заброньований',
   Occupied: 'Зайнятий',
-  Dirty: 'Брудний',
+  Dirty: 'Потребує прибирання',
   OutOfOrder: 'На ремонті',
 }
 

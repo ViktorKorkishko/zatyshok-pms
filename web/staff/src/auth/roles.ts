@@ -45,6 +45,7 @@ export const can = {
   doOwnTasks: [Housekeeper],
   manageTasks: [HeadHousekeeper, HotelManager],
   viewIssues: [Housekeeper, HeadHousekeeper, HotelManager],
+  reportIssues: [Housekeeper, HeadHousekeeper, HotelManager],
   resolveIssues: [HeadHousekeeper, HotelManager],
   viewInvoices: [Receptionist, HotelManager, Accountant],
   addServices: [Receptionist],

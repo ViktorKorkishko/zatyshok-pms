@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, unwrap } from './client'
+import type { Room } from './types'
 
 /** Reference lists that rarely change: hotels, room categories and services; kept for 10 minutes. */
 const referenceStaleTime = 10 * 60_000
@@ -44,4 +45,27 @@ export function useHousekeepers(hotelId: string | undefined, enabled = true) {
 export function useHotelName(hotelId: string | null | undefined): string | undefined {
   const hotels = useHotels()
   return hotels.data?.find((hotel) => hotel.id === hotelId)?.name
+}
+
+/**
+ * All rooms of a hotel, page by page: the grid of rooms and the choice of a room need the whole hotel. An employee
+ * of a hotel gets the rooms of their hotel without the id; the administrator of the network names the hotel.
+ */
+export function useHotelRooms(hotelId: string | undefined, { isActive = true, enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['rooms', 'hotel', hotelId ?? 'own', isActive],
+    queryFn: async () => {
+      const rooms: Room[] = []
+      for (let page = 1; ; page++) {
+        const result = await unwrap(
+          api.GET('/api/v1/rooms', { params: { query: { hotelId, isActive, page, pageSize: 100 } } }),
+        )
+        rooms.push(...result.items)
+        if (page >= result.totalPages) {
+          return rooms
+        }
+      }
+    },
+    enabled,
+  })
 }

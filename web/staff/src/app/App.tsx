@@ -1,18 +1,38 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { ChangePasswordPage } from '../auth/ChangePasswordPage'
 import { LoginPage } from '../auth/LoginPage'
+import type { Permission } from '../auth/roles'
 import { InvoicePage, InvoicesPage } from '../features/billing/InvoicesPage'
 import { BookingPage } from '../features/bookings/BookingPage'
 import { BookingsPage } from '../features/bookings/BookingsPage'
 import { NewBookingPage } from '../features/bookings/NewBookingPage'
 import { FrontDeskPage } from '../features/frontdesk/FrontDeskPage'
 import { GuestsPage } from '../features/guests/GuestsPage'
+import { HousekeepingPage } from '../features/housekeeping/HousekeepingPage'
+import { MyTasksPage } from '../features/housekeeping/MyTasksPage'
+import { MaintenancePage } from '../features/maintenance/MaintenancePage'
+import { RoomsPage } from '../features/rooms/RoomsPage'
 import { ToastProvider } from '../ui/toasts'
 import { Home, NotFound, RequireAuth, RequirePermission } from './guards'
 import { Layout } from './Layout'
 import { createQueryClient } from './queryClient'
+
+/** The pages of the workplace and who may open them; the menu in roles.ts follows the same permissions. */
+const pages: { path: string; permission: Permission; element: ReactNode }[] = [
+  { path: 'front-desk', permission: 'useFrontDesk', element: <FrontDeskPage /> },
+  { path: 'my-tasks', permission: 'doOwnTasks', element: <MyTasksPage /> },
+  { path: 'bookings', permission: 'viewBookings', element: <BookingsPage /> },
+  { path: 'bookings/new', permission: 'editBookings', element: <NewBookingPage /> },
+  { path: 'bookings/:id', permission: 'viewBookings', element: <BookingPage /> },
+  { path: 'guests', permission: 'manageGuests', element: <GuestsPage /> },
+  { path: 'housekeeping', permission: 'manageTasks', element: <HousekeepingPage /> },
+  { path: 'rooms', permission: 'viewRooms', element: <RoomsPage /> },
+  { path: 'maintenance', permission: 'viewIssues', element: <MaintenancePage /> },
+  { path: 'invoices', permission: 'viewInvoices', element: <InvoicesPage /> },
+  { path: 'invoices/:id', permission: 'viewInvoices', element: <InvoicePage /> },
+]
 
 export function AppRoutes() {
   return (
@@ -27,20 +47,9 @@ export function AppRoutes() {
       >
         <Route index element={<Home />} />
         <Route path="change-password" element={<ChangePasswordPage />} />
-        <Route
-          path="front-desk"
-          element={
-            <RequirePermission permission="useFrontDesk">
-              <FrontDeskPage />
-            </RequirePermission>
-          }
-        />
-        <Route path="bookings" element={<RequirePermission permission="viewBookings"><BookingsPage /></RequirePermission>} />
-        <Route path="bookings/new" element={<RequirePermission permission="editBookings"><NewBookingPage /></RequirePermission>} />
-        <Route path="bookings/:id" element={<RequirePermission permission="viewBookings"><BookingPage /></RequirePermission>} />
-        <Route path="guests" element={<RequirePermission permission="manageGuests"><GuestsPage /></RequirePermission>} />
-        <Route path="invoices" element={<RequirePermission permission="viewInvoices"><InvoicesPage /></RequirePermission>} />
-        <Route path="invoices/:id" element={<RequirePermission permission="viewInvoices"><InvoicePage /></RequirePermission>} />
+        {pages.map(({ path, permission, element }) => (
+          <Route key={path} path={path} element={<RequirePermission permission={permission}>{element}</RequirePermission>} />
+        ))}
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

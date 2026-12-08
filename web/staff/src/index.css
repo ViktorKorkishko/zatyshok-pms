@@ -561,6 +561,18 @@ tfoot td {
   margin-left: 6px;
 }
 
+/* Two actions one under the other where the table is already wide. */
+.actions-cell.stacked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.actions-cell.stacked .btn + .btn {
+  margin-left: 0;
+}
+
 .pager {
   display: flex;
   align-items: center;
@@ -832,6 +844,9 @@ tfoot td {
 /* ---------- Housekeeper's tasks (phones) ---------- */
 
 .task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1018,4 +1033,8 @@ pre.json {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.pre-line {
+  white-space: pre-line;
 }
