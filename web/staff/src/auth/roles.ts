@@ -44,6 +44,7 @@ export const can = {
   switchRoomService: [Administrator, HotelManager],
   doOwnTasks: [Housekeeper],
   manageTasks: [HeadHousekeeper, HotelManager],
+  hurryCleaning: [Receptionist, HeadHousekeeper, HotelManager],
   viewIssues: [Housekeeper, HeadHousekeeper, HotelManager],
   reportIssues: [Housekeeper, HeadHousekeeper, HotelManager],
   resolveIssues: [HeadHousekeeper, HotelManager],

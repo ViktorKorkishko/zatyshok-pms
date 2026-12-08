@@ -221,6 +221,54 @@ public class HousekeepingTasksApiTests(ApiFixture api) : IClassFixture<ApiFixtur
         Assert.Equal("Вкажіть готель.", Assert.Single(problem.Errors!["hotelId"]));
     }
 
+    [Fact]
+    public async Task FrontDeskHurriesTheOpenCleaningOfARoomAndTheHousekeeperSeesItFirst()
+    {
+        // UC-12 A1: the guest waits for a dirty room; its open tasks go first in the list of the housekeeper (UC-23).
+        var hotel = await CreateHotelAsync(roomCount: 2);
+        var housekeeper = await CreateHousekeeperAsync(hotel, "Швидка Покоївка");
+        var other = await CreateAssignedAsync(hotel.Rooms[1].Id, housekeeper.Id);
+        var waited = await CreateAssignedAsync(hotel.Rooms[0].Id, housekeeper.Id);
+        var receptionist = await CreateStaffAsync(hotel, RoleCodes.Receptionist, "Уважна Адміністраторка");
+        var client = await api.SignInAsync(receptionist.Email, Password);
+
+        var urgent = await (await client.PostJsonAsync($"{Url}/urgent", new { roomId = hotel.Rooms[0].Id })).ReadAsync<List<HousekeepingTaskResponse>>();
+        var maid = await api.SignInAsync(housekeeper.Email, Password);
+        var mine = await (await maid.GetAsync(Url)).ReadAsync<PagedResponse<HousekeepingTaskResponse>>();
+
+        var task = Assert.Single(urgent);
+        Assert.Equal((waited.Id, (short)1, HousekeepingTaskStatus.Assigned), (task.Id, task.Priority, task.Status));
+        Assert.Equal([waited.Id, other.Id], mine.Items.Select(t => t.Id));
+        Assert.Equal((short)2, (await GetAsync(other.Id)).Priority);
+    }
+
+    [Fact]
+    public async Task RoomWithoutAnOpenTaskIsNotHurried()
+    {
+        var hotel = await CreateHotelAsync();
+        var done = await CreateAsync(hotel.Rooms[0].Id);
+        await (await api.Client.PostAsync($"{Url}/{done.Id}/cancel", null)).AssertStatusAsync(HttpStatusCode.OK);
+
+        var response = await api.Client.PostJsonAsync($"{Url}/urgent", new { roomId = hotel.Rooms[0].Id });
+        var empty = await api.Client.PostJsonAsync($"{Url}/urgent", new { roomId = Guid.Empty });
+
+        Assert.Equal("Для номера 101 немає відкритого завдання на прибирання.", (await Problem.ReadAsync(response, HttpStatusCode.Conflict)).Detail);
+        Assert.Equal("Оберіть номер.", Assert.Single((await Problem.ReadAsync(empty, HttpStatusCode.BadRequest)).Errors!["roomId"]));
+    }
+
+    [Fact]
+    public async Task OnlyTheFrontDeskAndTheManagersOfTheHotelHurryACleaning()
+    {
+        var hotel = await CreateHotelAsync();
+        var housekeeper = await CreateHousekeeperAsync(hotel, "Покоївка Без Поспіху");
+        await CreateAssignedAsync(hotel.Rooms[0].Id, housekeeper.Id);
+        var maid = await api.SignInAsync(housekeeper.Email, Password);
+        var kyivOnly = api.CreateClientForHotel(Seed.Kyiv);
+
+        await Problem.ReadAsync(await maid.PostJsonAsync($"{Url}/urgent", new { roomId = hotel.Rooms[0].Id }), HttpStatusCode.Forbidden);
+        await Problem.ReadAsync(await kyivOnly.PostJsonAsync($"{Url}/urgent", new { roomId = hotel.Rooms[0].Id }), HttpStatusCode.NotFound);
+    }
+
     private async Task<HousekeepingTaskResponse> CreateAsync(Guid roomId)
         => await (await api.Client.PostJsonAsync(Url, new { roomId, type = "Routine" })).ReadAsync<HousekeepingTaskResponse>(HttpStatusCode.Created);
 
@@ -236,10 +284,13 @@ public class HousekeepingTasksApiTests(ApiFixture api) : IClassFixture<ApiFixtur
     private async Task<RoomResponse> RoomAsync(Guid roomId)
         => await (await api.Client.GetAsync($"/api/v1/rooms/{roomId}")).ReadAsync<RoomResponse>();
 
-    private async Task<User> CreateHousekeeperAsync(TestHotel hotel, string fullName)
+    private Task<User> CreateHousekeeperAsync(TestHotel hotel, string fullName)
+        => CreateStaffAsync(hotel, RoleCodes.Housekeeper, fullName);
+
+    private async Task<User> CreateStaffAsync(TestHotel hotel, string roleCode, string fullName)
     {
         await using var db = api.CreateDbContext();
-        return await TestData.CreateHotelStaffAsync(db, RoleCodes.Housekeeper, hotel.Hotel.Id, fullName, Password);
+        return await TestData.CreateHotelStaffAsync(db, roleCode, hotel.Hotel.Id, fullName, Password);
     }
 
     private async Task<TestHotel> CreateHotelAsync(int roomCount = 1)

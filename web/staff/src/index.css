@@ -854,6 +854,17 @@ tfoot td {
   cursor: not-allowed;
 }
 
+/* A room that waits for cleaning, with the action that hurries it (UC-12 A1). */
+.option-list li:has(> button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.option-list li > label {
+  flex: 1;
+}
+
 /* ---------- Housekeeper's tasks (phones) ---------- */
 
 .task-list {

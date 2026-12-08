@@ -259,4 +259,41 @@ describe('FrontDeskPage', () => {
     expect(screen.queryByRole('row', { name: /Коваленко/ })).not.toBeInTheDocument()
     expect(screen.getAllByRole('row', { name: /Сидоренко/ })).toHaveLength(2)
   })
+
+  it('hurries the cleaning of a dirty room of the booked category while the guest waits', async () => {
+    signIn({ role: 'Receptionist' })
+    const fake = mockApi({
+      'GET /api/v1/front-desk/dashboard': dashboard({ arrivals: [stay({ hasReadyRoom: false })] }),
+      'GET /api/v1/hotels': hotels,
+      'GET /api/v1/front-desk/bookings/b-1/rooms': [roomOption('r-201', '201', { status: 'Dirty' })],
+      'POST /api/v1/housekeeping-tasks/urgent': () => json(200, []),
+    })
+    renderApp('/front-desk')
+
+    await userEvent.click(within(await screen.findByRole('row', { name: /Коваленко/ })).getByRole('button', { name: 'Заселити' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Прибрати першочергово' }))
+
+    expect(await screen.findByText('Прибирання номера 201 стало терміновим: покоївка побачить його першим.')).toBeInTheDocument()
+    expect(fake.called('POST', '/api/v1/housekeeping-tasks/urgent')[0].body).toEqual({ roomId: 'r-201' })
+    expect(screen.getByRole('button', { name: 'Прибирання термінове' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: /201/ })).toBeDisabled()
+  })
+
+  it('shows why the cleaning cannot be hurried when the room has no open task', async () => {
+    signIn({ role: 'Receptionist' })
+    mockApi({
+      'GET /api/v1/front-desk/dashboard': dashboard(),
+      'GET /api/v1/hotels': hotels,
+      'GET /api/v1/front-desk/bookings/b-1/rooms': [roomOption('r-201', '201', { status: 'Dirty' }), roomOption('r-101', '101')],
+      'POST /api/v1/housekeeping-tasks/urgent': () =>
+        json(409, { title: 'Конфлікт', detail: 'Для номера 201 немає відкритого завдання на прибирання.' }),
+    })
+    renderApp('/front-desk')
+
+    await userEvent.click(within(await screen.findByRole('row', { name: /Коваленко/ })).getByRole('button', { name: 'Заселити' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Прибрати першочергово' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Для номера 201 немає відкритого завдання на прибирання.')
+    expect(screen.getByRole('button', { name: 'Прибрати першочергово' })).toBeEnabled()
+  })
 })

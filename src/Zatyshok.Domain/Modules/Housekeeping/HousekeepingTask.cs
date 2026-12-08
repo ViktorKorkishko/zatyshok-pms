@@ -113,6 +113,16 @@ public class HousekeepingTask
         }
     }
 
+    /// <summary>
+    /// The front desk waits for the room (UC-12 A1): an open task gets the high priority and comes first in the list of
+    /// the housekeeper (UC-23). The state does not change.
+    /// </summary>
+    public void MakeUrgent()
+    {
+        EnsureStatus("зробити терміновим", HousekeepingTaskStatus.New, HousekeepingTaskStatus.Assigned, HousekeepingTaskStatus.InProgress);
+        Priority = HighPriority;
+    }
+
     /// <summary>Assigned → InProgress: the housekeeper starts (UC-14).</summary>
     public void Start(DateTime nowUtc)
     {
