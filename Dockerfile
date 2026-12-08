@@ -12,7 +12,8 @@ FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build
 WORKDIR /src
 
 # The project files first: the packages are restored again only when they change, not with every change of the code.
-COPY Zatyshok.sln ./
+# Directory.Build.props holds the version of the release: without it the assemblies, the log and Swagger say 1.0.0.
+COPY Zatyshok.sln Directory.Build.props ./
 COPY .config/dotnet-tools.json .config/
 COPY src/Zatyshok.Domain/Zatyshok.Domain.csproj src/Zatyshok.Domain/
 COPY src/Zatyshok.Infrastructure/Zatyshok.Infrastructure.csproj src/Zatyshok.Infrastructure/
