@@ -214,7 +214,7 @@ public class FrontDeskService(
     /// <summary>
     /// Check-out (FR-20, UC-13): CheckedIn → Completed, the room → Dirty, the invoice closed for new lines and the
     /// cleaning task created, in one transaction. A guest who leaves before the check-out date pays only the nights
-    /// stayed (UC-13 A1), unless the hotel keeps them (<paramref name="keepUnusedNights"/>); an overpayment is then
+    /// stayed, at least one (UC-13 A1), unless the hotel keeps them (<paramref name="keepUnusedNights"/>); an overpayment is then
     /// returned with a refund. An unpaid balance needs the confirmation of the hotel manager (UC-13 A2).
     /// </summary>
     public async Task<StayView> CheckOutAsync(Guid bookingId, bool confirmDebt, bool keepUnusedNights, CancellationToken cancellationToken)
@@ -226,11 +226,12 @@ public class FrontDeskService(
             async ct =>
             {
                 var current = await bookings.FindBookingAsync(booking.Id, ct) ?? throw NotFound();
-                var leavesEarly = current.Status == BookingInfo.CheckedIn
-                                  && hotel.Today > current.CheckInDate && hotel.Today < current.CheckOutDate;
+                // The night that begins today is not used; a guest leaving on the arrival day still pays the first one.
+                var lastCheckOut = hotel.Today > current.CheckInDate ? hotel.Today : current.CheckInDate.AddDays(1);
+                var leavesEarly = current.Status == BookingInfo.CheckedIn && lastCheckOut < current.CheckOutDate;
                 if (leavesEarly && !keepUnusedNights)
                 {
-                    var nights = await stays.ShortenStayAsync(current.Id, hotel.Today, hotel.Today, ct);
+                    var nights = await stays.ShortenStayAsync(current.Id, lastCheckOut, hotel.Today, ct);
                     await invoices.SyncNightsAsync(current.Id, hotel.Id, nights, ct);
                 }
 

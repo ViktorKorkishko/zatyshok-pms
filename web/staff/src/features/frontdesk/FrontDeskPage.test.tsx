@@ -208,6 +208,22 @@ describe('FrontDeskPage', () => {
     expect(screen.getByLabelText(/Залишити невикористані ночі/)).not.toBeChecked()
   })
 
+  it('counts a departure on the arrival day as early, with the first night paid', async () => {
+    signIn({ role: 'Receptionist' })
+    const arrivedToday = { ...inHouse, checkInDate: '2026-12-08', checkOutDate: '2026-12-10', invoice: { ...inHouse.invoice!, paid: 5000, balance: 0 } }
+    mockApi({
+      'GET /api/v1/front-desk/dashboard': dashboard({ departures: [], inHouse: [arrivedToday] }),
+      'GET /api/v1/hotels': hotels,
+      'GET /api/v1/front-desk/bookings/b-2': arrivedToday,
+    })
+    renderApp('/front-desk')
+
+    await userEvent.click(within(await screen.findByRole('row', { name: /Сидоренко/ })).getByRole('button', { name: 'Виселити' }))
+
+    expect(await screen.findByText(/дата виїзду стане 09\.12\.2026.*за першу ніч/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Залишити невикористані ночі/)).not.toBeChecked()
+  })
+
   it('finds a guest by the booking number from the keyboard', async () => {
     signIn({ role: 'Receptionist' })
     mockApi({ 'GET /api/v1/front-desk/dashboard': dashboard(), 'GET /api/v1/hotels': hotels })
