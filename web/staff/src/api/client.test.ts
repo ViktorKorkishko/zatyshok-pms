@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { sessionStore } from '../auth/session'
 import { json, mockApi, signIn } from '../test/api'
 import { api, unwrap } from './client'
-import { ApiError } from './errors'
+import { ApiError, gatewayMessage, isGatewayError } from './errors'
 
 const renewed = (token: string) => ({
   accessToken: token,
@@ -106,5 +106,19 @@ describe('unwrap', () => {
     expect(error.message).toBe('Перевірте виділені поля.')
     expect(error.fieldError('LastName')).toBe('Вкажіть прізвище.')
     expect(error.correlationId).toBe('abc')
+  })
+
+  it('tells what to do when the web server answers that the API is down', async () => {
+    signIn({ role: 'Receptionist' })
+    mockApi({
+      'GET /api/v1/rooms': () =>
+        new Response('<html><body><h1>502 Bad Gateway</h1></body></html>', { status: 502, headers: { 'Content-Type': 'text/html' } }),
+    })
+
+    const error = await unwrap(api.GET('/api/v1/rooms')).catch((e: unknown) => e)
+
+    expect(isGatewayError(error)).toBe(true)
+    expect((error as ApiError).message).toBe(gatewayMessage)
+    expect(gatewayMessage).toMatch(/паперовим журналом/)
   })
 })

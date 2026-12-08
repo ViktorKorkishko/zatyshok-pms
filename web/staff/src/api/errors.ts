@@ -54,6 +54,19 @@ function asProblem(body: unknown): Problem {
   return { title: text('title'), detail: text('detail'), errors, correlationId: text('correlationId') }
 }
 
+/**
+ * The API does not answer behind the web server (502, 503, 504): the page says what to do, including the regulation
+ * for working without the system (the user guide, section 10).
+ */
+export const gatewayMessage =
+  'Система тимчасово недоступна. Спробуйте ще раз за хвилину; якщо вона не працює понад 5 хвилин, повідомте ' +
+  'ІТ-відділ і працюйте за паперовим журналом (посібник користувача, розділ 10).'
+
+/** The status of an answer of the web server in front of the API when the API is down or does not answer. */
+export function isGatewayError(error: unknown): boolean {
+  return error instanceof ApiError && [502, 503, 504].includes(error.status)
+}
+
 function defaultMessage(status: number): string {
   switch (status) {
     case 401:
@@ -62,6 +75,10 @@ function defaultMessage(status: number): string {
       return 'Ця дія недоступна для вашої ролі.'
     case 404:
       return 'Запис не знайдено.'
+    case 502:
+    case 503:
+    case 504:
+      return gatewayMessage
     default:
       return status >= 500 ? 'Помилка сервера. Спробуйте пізніше.' : `Запит не виконано (код ${status}).`
   }
