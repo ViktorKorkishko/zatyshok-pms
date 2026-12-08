@@ -9,7 +9,7 @@ import type { Session } from '../api/types'
 const storageKey = 'zatyshok.staff.session'
 
 /** Why the session ended, for the message on the sign-in page. */
-export type EndReason = 'signedOut' | 'expired'
+export type EndReason = 'signedOut' | 'expired' | 'passwordReset'
 
 let current: Session | null = read()
 let endReason: EndReason | null = null

@@ -2,7 +2,9 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { ChangePasswordPage } from '../auth/ChangePasswordPage'
+import { ForgotPasswordPage } from '../auth/ForgotPasswordPage'
 import { LoginPage } from '../auth/LoginPage'
+import { ResetPasswordPage } from '../auth/ResetPasswordPage'
 import type { Permission } from '../auth/roles'
 import { AuditPage } from '../features/audit/AuditPage'
 import { InvoicePage, InvoicesPage } from '../features/billing/InvoicesPage'
@@ -44,6 +46,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route
         element={
           <RequireAuth>
