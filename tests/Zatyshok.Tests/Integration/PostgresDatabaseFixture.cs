@@ -33,8 +33,13 @@ public class PostgresDatabaseFixture : IAsyncLifetime
         return connection;
     }
 
+    private bool _hasSlot;
+
     public virtual async Task InitializeAsync()
     {
+        await TestPostgresServer.TakeDatabaseSlotAsync();
+        _hasSlot = true;
+
         await TestPostgresServer.ExecuteAsync($"CREATE DATABASE \"{DatabaseName}\"");
         ConnectionString = await TestPostgresServer.GetConnectionStringAsync(DatabaseName);
 
@@ -47,15 +52,26 @@ public class PostgresDatabaseFixture : IAsyncLifetime
 
     public virtual async Task DisposeAsync()
     {
-        // The database was not created (e.g. no server): nothing to clean up.
-        if (ConnectionString.Length == 0)
+        try
         {
-            return;
-        }
+            // The database was not created (e.g. no server): nothing to clean up.
+            if (ConnectionString.Length == 0)
+            {
+                return;
+            }
 
-        // Idle pooled connections would keep the database open; FORCE also ends any other session.
-        NpgsqlConnection.ClearPool(new NpgsqlConnection(ConnectionString));
-        await TestPostgresServer.ExecuteAsync($"DROP DATABASE IF EXISTS \"{DatabaseName}\" WITH (FORCE)");
+            // Idle pooled connections would keep the database open; FORCE also ends any other session.
+            NpgsqlConnection.ClearPool(new NpgsqlConnection(ConnectionString));
+            await TestPostgresServer.ExecuteAsync($"DROP DATABASE IF EXISTS \"{DatabaseName}\" WITH (FORCE)");
+        }
+        finally
+        {
+            if (_hasSlot)
+            {
+                _hasSlot = false;
+                TestPostgresServer.ReturnDatabaseSlot();
+            }
+        }
     }
 }
 
