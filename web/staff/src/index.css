@@ -1075,6 +1075,12 @@ tfoot td {
   margin-bottom: 8px;
 }
 
+.select-inline {
+  width: auto;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
 .chart {
   position: relative;
   background: var(--surface);

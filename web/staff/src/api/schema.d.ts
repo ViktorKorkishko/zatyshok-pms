@@ -11056,6 +11056,12 @@ export interface components {
              */
             authorUserId: string | null;
             /**
+             * @description Хто, словами (UC-17): ім'я працівника, «гість» або «система»; у бронюванні, яке бачить гість, кожен працівник —
+             *     «працівник готелю».
+             * @example Ковальчук Олена Петрівна
+             */
+            authorName: string;
+            /**
              * @description Що сталося: Created — створення, FieldChanged — зміна поля, StatusChanged — зміна статусу, PaymentRecorded —
              *     платіж або повернення в рахунку.
              * @example FieldChanged

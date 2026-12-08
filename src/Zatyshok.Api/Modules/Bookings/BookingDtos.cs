@@ -244,7 +244,7 @@ public sealed class BookingResponse : BookingSummaryResponse
             .OrderBy(h => h.OccurredAtUtc)
             .ThenBy(h => h.EventType)
             .ThenBy(h => h.FieldName, StringComparer.Ordinal)
-            .Select(BookingHistoryResponse.From)
+            .Select(h => BookingHistoryResponse.From(h, view.AuthorNames))
             .ToList();
         Letters = view.Letters.Select(BookingLetterResponse.From).ToList();
     }
@@ -338,6 +338,13 @@ public sealed class BookingHistoryResponse
     public Guid? AuthorUserId { get; init; }
 
     /// <summary>
+    /// Хто, словами (UC-17): ім'я працівника, «гість» або «система»; у бронюванні, яке бачить гість, кожен працівник —
+    /// «працівник готелю».
+    /// </summary>
+    /// <example>Ковальчук Олена Петрівна</example>
+    public required string AuthorName { get; init; }
+
+    /// <summary>
     /// Що сталося: Created — створення, FieldChanged — зміна поля, StatusChanged — зміна статусу, PaymentRecorded —
     /// платіж або повернення в рахунку.
     /// </summary>
@@ -359,10 +366,16 @@ public sealed class BookingHistoryResponse
     /// <summary>Пояснення: причина скасування, рішення про вищу категорію, дані платежу.</summary>
     public string? Comment { get; init; }
 
-    internal static BookingHistoryResponse From(BookingHistory record) => new()
+    internal static BookingHistoryResponse From(BookingHistory record, IReadOnlyDictionary<Guid, string> staffNames) => new()
     {
         OccurredAtUtc = record.OccurredAtUtc,
         AuthorUserId = record.AuthorUserId,
+        AuthorName = record.AuthorUserId switch
+        {
+            null => "система",
+            { } id when staffNames.TryGetValue(id, out var name) => name,
+            _ => "гість",
+        },
         EventType = record.EventType,
         FieldName = record.FieldName,
         OldValue = record.OldValue,

@@ -41,10 +41,10 @@ const booking = (overrides: Partial<Booking> = {}): Booking => ({
     { night: addDays(today, 1), price: 6000 },
   ],
   history: [
-    { occurredAtUtc: '2026-12-08T12:00:00Z', authorUserId: 'u-2', eventType: 'Created', fieldName: null, oldValue: null, newValue: null, comment: null },
-    { occurredAtUtc: '2026-12-08T12:05:00Z', authorUserId: 'u-2', eventType: 'FieldChanged', fieldName: 'GuestsCount', oldValue: '1', newValue: '2', comment: null },
-    { occurredAtUtc: '2026-12-08T12:06:00Z', authorUserId: 'u-2', eventType: 'FieldChanged', fieldName: 'TotalPrice', oldValue: '12000.00', newValue: '13500.00', comment: null },
-    { occurredAtUtc: '2026-12-08T12:07:00Z', authorUserId: null, eventType: 'StatusChanged', fieldName: 'Status', oldValue: 'New', newValue: 'Confirmed', comment: null },
+    { occurredAtUtc: '2026-12-08T12:00:00Z', authorUserId: 'u-2', authorName: 'Ковальчук Олена Петрівна', eventType: 'Created', fieldName: null, oldValue: null, newValue: null, comment: null },
+    { occurredAtUtc: '2026-12-08T12:05:00Z', authorUserId: 'u-2', authorName: 'Ковальчук Олена Петрівна', eventType: 'FieldChanged', fieldName: 'GuestsCount', oldValue: '1', newValue: '2', comment: null },
+    { occurredAtUtc: '2026-12-08T12:06:00Z', authorUserId: 'u-2', authorName: 'Ковальчук Олена Петрівна', eventType: 'FieldChanged', fieldName: 'TotalPrice', oldValue: '12000.00', newValue: '13500.00', comment: null },
+    { occurredAtUtc: '2026-12-08T12:07:00Z', authorUserId: null, authorName: 'система', eventType: 'StatusChanged', fieldName: 'Status', oldValue: 'New', newValue: 'Confirmed', comment: null },
   ],
   letters: [{ type: 'BookingConfirmed', status: 'Failed', attemptCount: 5, createdAtUtc: '2026-12-08T12:07:00Z', sentAtUtc: null }],
   ...overrides,
@@ -92,6 +92,22 @@ describe('BookingPage', () => {
     expect(screen.getByText(/· система/)).toBeInTheDocument()
     expect(screen.getByText('Не надіслано')).toBeInTheDocument()
     expect(screen.getByText(/спроб: 5/)).toBeInTheDocument()
+  })
+
+  it('names who made each change and filters the history by the type of the event', async () => {
+    signIn({ role: 'Receptionist' })
+    mockApi({ 'GET /api/v1/bookings/b-9': booking(), 'GET /api/v1/hotels': hotels, 'GET /api/v1/room-categories': categories })
+    renderApp('/bookings/b-9')
+
+    expect(await screen.findByText('Кількість гостей: 1 → 2')).toBeInTheDocument()
+    expect(screen.getAllByText(/· Ковальчук Олена Петрівна/)).toHaveLength(3)
+
+    await userEvent.selectOptions(screen.getByLabelText('Тип події'), 'StatusChanged')
+    expect(screen.getByText('Статус: Нове → Підтверджене')).toBeInTheDocument()
+    expect(screen.queryByText('Кількість гостей: 1 → 2')).not.toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByLabelText('Тип події'), '')
+    expect(screen.getByText('Кількість гостей: 1 → 2')).toBeInTheDocument()
   })
 
   it('confirms a new booking', async () => {

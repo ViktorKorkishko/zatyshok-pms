@@ -52,6 +52,26 @@ public class BookingsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task HistoryNamesTheEmployeeAndTheSystem()
+    {
+        // UC-17, step 3: who made each change, in words.
+        var hotel = await CreateHotelAsync();
+        var created = await CreateAsync(NewBooking(hotel, hotel.Today.AddDays(10), confirmedByGuest: false));
+        await using (var db = api.CreateDbContext())
+        {
+            var saved = await db.Bookings.Include(b => b.History).SingleAsync(b => b.Id == created.Id);
+            saved.Confirm(null, DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        }
+
+        var booking = await GetAsync(created.Id);
+
+        Assert.Equal(
+            [(BookingHistoryEventType.Created, "Шевчук Андрій Іванович"), (BookingHistoryEventType.StatusChanged, "система")],
+            booking.History.Select(h => (h.EventType, h.AuthorName)));
+    }
+
+    [Fact]
     public async Task NewBookingHoldsNoRoomUntilConfirmed()
     {
         var hotel = await CreateHotelAsync(roomCount: 1);

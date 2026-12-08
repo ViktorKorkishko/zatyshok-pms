@@ -43,6 +43,21 @@ public class MyBookingsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task HistoryNamesTheGuestForTheStaffAndHidesTheNameOfTheEmployeeFromTheGuest()
+    {
+        var hotel = await CreateHotelAsync();
+        var (client, _, _, _) = await SignedInGuestAsync();
+        var booking = await (await client.PostJsonAsync(Url, Body(hotel, hotel.Today.AddDays(12)))).ReadAsync<BookingResponse>(HttpStatusCode.Created);
+        await (await api.Client.PostJsonAsync($"/api/v1/bookings/{booking.Id}/cancel", new { reason = "Гість зателефонував" })).AssertStatusAsync(HttpStatusCode.OK);
+
+        var forStaff = await (await api.Client.GetAsync($"/api/v1/bookings/{booking.Id}")).ReadAsync<BookingResponse>();
+        var forGuest = await (await client.GetAsync($"{Url}/{booking.Id}")).ReadAsync<BookingResponse>();
+
+        Assert.Equal(["гість", "гість", "Шевчук Андрій Іванович"], forStaff.History.Select(h => h.AuthorName));
+        Assert.Equal(["гість", "гість", "працівник готелю"], forGuest.History.Select(h => h.AuthorName));
+    }
+
+    [Fact]
     public async Task GuestSeesAndTouchesOnlyTheOwnBookings()
     {
         var hotel = await CreateHotelAsync(roomCount: 2);
