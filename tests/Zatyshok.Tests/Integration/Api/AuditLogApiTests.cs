@@ -142,10 +142,10 @@ public class AuditLogApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     private async Task<List<AuditLogResponse>> ListAsync(string query)
         => (await (await api.Client.GetAsync($"{Url}?{query}")).ReadAsync<PagedResponse<AuditLogResponse>>()).Items.ToList();
 
-    private static string?[] Values(AuditLogResponse entry, string field)
+    private static IEnumerable<string?> Values(AuditLogResponse entry, string field)
         => entry.Changes!.Value.GetProperty(field).EnumerateArray()
             .Select(v => v.ValueKind == JsonValueKind.Null ? null : v.ToString())
-            .ToArray();
+            .ToList();
 
     private async Task<TestHotel> CreateHotelAsync()
     {
