@@ -31,3 +31,10 @@ public sealed record TemporaryPasswordIssued(
     string TemporaryPassword,
     bool IsNewAccount,
     DateTime OccurredAtUtc) : IDomainEvent;
+
+/// <summary>
+/// A guest account was deleted because its email was not confirmed in 24 hours (UC-01 A2, table 9.7): Guests deletes
+/// the profile made at the registration, or only unlinks it when <paramref name="KeepGuestProfile"/> is set, because
+/// bookings already refer to it.
+/// </summary>
+public sealed record UnconfirmedAccountDeleted(Guid UserId, bool KeepGuestProfile, DateTime OccurredAtUtc) : IDomainEvent;

@@ -14,8 +14,11 @@ public static class GuestsModule
         services.AddScoped<GuestService>();
         services.AddScoped<IGuestDirectory, GuestDirectory>();
 
-        // The profile of a guest registered on the portal (UC-01), in the transaction of the account.
-        services.AddScoped<IDomainEventHandler<GuestRegistered>, GuestAccounts>();
+        // The profile of a guest registered on the portal (UC-01), in the transaction of the account; with an account
+        // deleted unconfirmed (UC-01 A2) goes its profile, unless bookings refer to it.
+        services.AddScoped<GuestAccounts>();
+        services.AddScoped<IDomainEventHandler<GuestRegistered>>(s => s.GetRequiredService<GuestAccounts>());
+        services.AddScoped<IDomainEventHandler<UnconfirmedAccountDeleted>>(s => s.GetRequiredService<GuestAccounts>());
         return services;
     }
 }

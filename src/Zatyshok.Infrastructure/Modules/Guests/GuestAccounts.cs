@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Guests;
 using Zatyshok.Domain.Modules.Identity.Events;
@@ -11,8 +12,12 @@ namespace Zatyshok.Infrastructure.Modules.Guests;
 /// account, linked to it and with the consent to the processing of personal data, which the registration requires
 /// (NFR-09). A profile that an operator made earlier for the same person is not joined: the email is not
 /// confirmed yet, and duplicates are allowed anyway (UC-09 A1).
+/// <para>
+/// When the account is deleted unconfirmed (UC-01 A2), its profile goes too, unless bookings already refer to it: then
+/// the profile stays as one an operator made, without the account.
+/// </para>
 /// </summary>
-internal sealed class GuestAccounts(ZatyshokDbContext db) : IDomainEventHandler<GuestRegistered>
+internal sealed class GuestAccounts(ZatyshokDbContext db) : IDomainEventHandler<GuestRegistered>, IDomainEventHandler<UnconfirmedAccountDeleted>
 {
     public Task HandleAsync(GuestRegistered domainEvent, CancellationToken cancellationToken)
     {
@@ -27,5 +32,23 @@ internal sealed class GuestAccounts(ZatyshokDbContext db) : IDomainEventHandler<
             CreatedAtUtc = domainEvent.OccurredAtUtc,
         });
         return Task.CompletedTask;
+    }
+
+    public async Task HandleAsync(UnconfirmedAccountDeleted domainEvent, CancellationToken cancellationToken)
+    {
+        var profile = await db.Guests.SingleOrDefaultAsync(g => g.UserId == domainEvent.UserId, cancellationToken);
+        if (profile is null)
+        {
+            return;
+        }
+
+        if (domainEvent.KeepGuestProfile)
+        {
+            profile.UserId = null;
+        }
+        else
+        {
+            db.Guests.Remove(profile);
+        }
     }
 }
