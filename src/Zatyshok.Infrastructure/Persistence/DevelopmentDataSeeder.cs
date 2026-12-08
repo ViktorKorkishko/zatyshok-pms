@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Zatyshok.Domain.Modules.Bookings;
 using Zatyshok.Domain.Modules.Guests;
+using Zatyshok.Domain.Modules.Housekeeping;
 using Zatyshok.Domain.Modules.Identity;
 using Zatyshok.Domain.Modules.Identity.Contracts;
 using Zatyshok.Domain.Modules.Rooms;
@@ -16,11 +17,12 @@ namespace Zatyshok.Infrastructure.Persistence;
 /// 5 rooms per hotel, a rate for every (hotel, category) pair and two seasonal periods;</item>
 /// <item>3 services of the catalog;</item>
 /// <item>one user for each of the 9 roles, 3 guests and 1 corporate client;</item>
-/// <item>2 bookings of «Затишок Львів»: a confirmed one and a new one.</item>
+/// <item>2 bookings of «Затишок Львів»: a confirmed one and a new one;</item>
+/// <item>a resolved fault of room 201 of «Затишок Київ» and the deep cleaning after it, assigned to the housekeeper.</item>
 /// </list>
 /// The roles themselves are not seeded here: they come with the migration (HasData in RoleConfiguration).
 /// Idempotent: each part does nothing when its first table already has rows (Hotels, Services,
-/// Users, Bookings), so a database seeded at the InitialRooms version gets only the new parts. Every id is deterministic so that
+/// Users, Bookings, MaintenanceIssues), so a database seeded at the InitialRooms version gets only the new parts. Every id is deterministic so that
 /// manual Swagger checks and integration tests can reference the same data across database resets.
 /// </summary>
 public static class DevelopmentDataSeeder
@@ -63,12 +65,17 @@ public static class DevelopmentDataSeeder
 
     internal static Guid BookingId(int number) => Guid.Parse($"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb{number:D2}");
 
+    internal static Guid MaintenanceIssueId(int number) => Guid.Parse($"eeeeeeee-eeee-eeee-eeee-eeeeeeeeee{number:D2}");
+
+    internal static Guid HousekeepingTaskId(int number) => Guid.Parse($"ffffffff-ffff-ffff-ffff-ffffffffff{number:D2}");
+
     public static async Task SeedAsync(ZatyshokDbContext db, ILogger logger, CancellationToken cancellationToken = default)
     {
         await SeedRoomsAsync(db, logger, cancellationToken);
         await SeedServicesAsync(db, logger, cancellationToken);
         await SeedPeopleAsync(db, logger, cancellationToken);
         await SeedBookingsAsync(db, logger, cancellationToken);
+        await SeedHousekeepingAsync(db, logger, cancellationToken);
     }
 
     /// <summary>Hotels, categories, rooms, rates and seasonal periods (the seed of the InitialRooms version).</summary>
@@ -379,5 +386,49 @@ public static class DevelopmentDataSeeder
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("Development seed of bookings done: {Bookings} bookings", bookings.Length);
+    }
+
+    /// <summary>
+    /// The work of the housekeeping of «Затишок Київ» for «Try it out» in Swagger (UC-14 – UC-16): yesterday's fault of
+    /// room 201, already resolved by the head housekeeper, and the deep cleaning after it, assigned to the housekeeper,
+    /// so the room waits for cleaning (Dirty). Skipped when any fault exists, or when the room is not free or the
+    /// demo staff is missing (a database seeded in an earlier version and changed since).
+    /// </summary>
+    private static async Task SeedHousekeepingAsync(ZatyshokDbContext db, ILogger logger, CancellationToken cancellationToken)
+    {
+        if (await db.MaintenanceIssues.AnyAsync(cancellationToken))
+        {
+            logger.LogInformation("Development seed of housekeeping skipped: faults already exist");
+            return;
+        }
+
+        var room = await db.Rooms.SingleOrDefaultAsync(r => r.Id == RoomId(0, 2), cancellationToken);
+        var staffCount = await db.Users.CountAsync(u => u.Id == UserId(4) || u.Id == UserId(5), cancellationToken);
+        if (room is not { Status: RoomStatus.Free, IsActive: true } || staffCount < 2)
+        {
+            logger.LogInformation("Development seed of housekeeping skipped: room 201 of the demo hotel is not free or the staff is missing");
+            return;
+        }
+
+        var housekeeper = UserId(4);
+        var headHousekeeper = UserId(5);
+        var resolvedAt = DateTime.UtcNow.AddHours(-2);
+
+        var fault = new MaintenanceIssue(room.Id, "Не охолоджує кондиціонер.", housekeeper, resolvedAt.AddDays(-1)) { Id = MaintenanceIssueId(1) };
+        fault.Resolve(headHousekeeper, "Почищено фільтри, дозаправлено фреон.", resolvedAt);
+        room.MarkOutOfOrder();
+        room.ReturnToService();
+
+        var cleaning = new HousekeepingTask(room.Id, HousekeepingTaskType.Deep, resolvedAt, notes: $"Після усунення несправності: {fault.Description}")
+        {
+            Id = HousekeepingTaskId(1),
+        };
+        cleaning.Assign(housekeeper, resolvedAt.AddMinutes(15));
+
+        db.MaintenanceIssues.Add(fault);
+        db.HousekeepingTasks.Add(cleaning);
+        await db.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation("Development seed of housekeeping done: 1 resolved fault, 1 assigned cleaning task");
     }
 }
