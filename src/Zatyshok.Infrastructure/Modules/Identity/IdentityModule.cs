@@ -23,6 +23,9 @@ public static class IdentityModule
         // UC-01 A2: the Worker deletes the accounts not confirmed in 24 hours.
         services.AddScheduledJob<UnconfirmedAccountsJob>(UnconfirmedAccountsJob.Name);
 
+        // Ended sessions and used links are deleted, so the tokens do not pile up.
+        services.AddScheduledJob<ExpiredTokensJob>(ExpiredTokensJob.Name);
+
         // FR-04: accounts go to the audit log. The email of an account is personal data (NFR-09), the password hash
         // is never written, and the login counters are described by the Login, LoginFailed and Lockout entries.
         services.AddSingleton(AuditedEntity.Of<User>(
