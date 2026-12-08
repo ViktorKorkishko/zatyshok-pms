@@ -47,6 +47,8 @@ public static class SwaggerSetup
             // Non-nullable reference properties (string Name) are shown as not nullable.
             options.SupportNonNullableReferenceTypes();
 
+            options.SchemaFilter<ResponseFieldsRequiredSchemaFilter>();
+
             options.OperationFilter<AllowedRolesOperationFilter>();
             options.OperationFilter<MediaTypesOperationFilter>();
 
@@ -54,6 +56,27 @@ public static class SwaggerSetup
             // would drop an example added before it.
             options.OperationFilter<ProblemExamplesOperationFilter>();
         });
+}
+
+/// <summary>
+/// Marks every field of a response as required: the API writes all fields, null ones included, so a client generated
+/// from the document (the staff workplace in web/staff) gets <c>id: string</c>, not <c>id?: string</c>. A field that
+/// can be null stays nullable. Requests keep the default: a field without a value may be left out.
+/// </summary>
+public sealed class ResponseFieldsRequiredSchemaFilter : ISchemaFilter
+{
+    /// <inheritdoc />
+    public void Apply(OpenApiSchema schema, SchemaFilterContext context)
+    {
+        // BookingResponse, PagedResponse`1 and the like; enums and requests are left as they are.
+        var name = context.Type.Name.Split('`')[0];
+        if (!name.EndsWith("Response", StringComparison.Ordinal) || schema.Properties.Count == 0)
+        {
+            return;
+        }
+
+        schema.Required = new SortedSet<string>(schema.Properties.Keys, StringComparer.Ordinal);
+    }
 }
 
 /// <summary>
