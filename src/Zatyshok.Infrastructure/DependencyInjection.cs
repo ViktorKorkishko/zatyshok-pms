@@ -13,6 +13,7 @@ using Zatyshok.Infrastructure.Modules.Guests;
 using Zatyshok.Infrastructure.Modules.Housekeeping;
 using Zatyshok.Infrastructure.Modules.Identity;
 using Zatyshok.Infrastructure.Modules.Notifications;
+using Zatyshok.Infrastructure.Modules.Reporting;
 using Zatyshok.Infrastructure.Modules.Rooms;
 using Zatyshok.Infrastructure.Persistence;
 using Zatyshok.Infrastructure.Scheduling;
@@ -54,6 +55,7 @@ public static class DependencyInjection
         services.AddHousekeepingModule();
         services.AddBillingModule();
         services.AddFrontDeskModule();
+        services.AddReportingModule();
         return services;
     }
 
