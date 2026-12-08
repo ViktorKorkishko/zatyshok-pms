@@ -1,0 +1,6 @@
+# Files that run inside the Linux containers keep LF line endings on every OS. With core.autocrlf on Windows a
+# shell script would get CRLF and /bin/sh would stop at the first line ("set: illegal option -").
+*.sh                text eol=lf
+Dockerfile          text eol=lf
+.dockerignore       text eol=lf
+web/staff/nginx/*   text eol=lf
