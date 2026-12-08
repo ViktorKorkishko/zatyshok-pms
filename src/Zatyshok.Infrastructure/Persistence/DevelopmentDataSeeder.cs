@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Zatyshok.Domain.Common;
+using Zatyshok.Domain.Modules.Billing;
 using Zatyshok.Domain.Modules.Bookings;
 using Zatyshok.Domain.Modules.Guests;
 using Zatyshok.Domain.Modules.Housekeeping;
@@ -17,12 +19,12 @@ namespace Zatyshok.Infrastructure.Persistence;
 /// 5 rooms per hotel, a rate for every (hotel, category) pair and two seasonal periods;</item>
 /// <item>3 services of the catalog;</item>
 /// <item>one user for each of the 9 roles, 3 guests and 1 corporate client;</item>
-/// <item>2 bookings of «Затишок Львів»: a confirmed one and a new one;</item>
+/// <item>2 bookings of «Затишок Львів»: a confirmed one with a prepaid invoice and a new one;</item>
 /// <item>a resolved fault of room 201 of «Затишок Київ» and the deep cleaning after it, assigned to the housekeeper.</item>
 /// </list>
 /// The roles themselves are not seeded here: they come with the migration (HasData in RoleConfiguration).
 /// Idempotent: each part does nothing when its first table already has rows (Hotels, Services,
-/// Users, Bookings, MaintenanceIssues), so a database seeded at the InitialRooms version gets only the new parts. Every id is deterministic so that
+/// Users, Bookings, Invoices, MaintenanceIssues), so a database seeded at the InitialRooms version gets only the new parts. Every id is deterministic so that
 /// manual Swagger checks and integration tests can reference the same data across database resets.
 /// </summary>
 public static class DevelopmentDataSeeder
@@ -65,6 +67,10 @@ public static class DevelopmentDataSeeder
 
     internal static Guid BookingId(int number) => Guid.Parse($"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb{number:D2}");
 
+    internal static Guid InvoiceId(int number) => Guid.Parse($"cccccccc-cccc-cccc-cccc-cccccccccc{number:D2}");
+
+    internal static Guid PaymentId(int number) => Guid.Parse($"dddddddd-dddd-dddd-dddd-dddddddddd{number:D2}");
+
     internal static Guid MaintenanceIssueId(int number) => Guid.Parse($"eeeeeeee-eeee-eeee-eeee-eeeeeeeeee{number:D2}");
 
     internal static Guid HousekeepingTaskId(int number) => Guid.Parse($"ffffffff-ffff-ffff-ffff-ffffffffff{number:D2}");
@@ -75,6 +81,7 @@ public static class DevelopmentDataSeeder
         await SeedServicesAsync(db, logger, cancellationToken);
         await SeedPeopleAsync(db, logger, cancellationToken);
         await SeedBookingsAsync(db, logger, cancellationToken);
+        await SeedBillingAsync(db, logger, cancellationToken);
         await SeedHousekeepingAsync(db, logger, cancellationToken);
     }
 
@@ -386,6 +393,39 @@ public static class DevelopmentDataSeeder
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("Development seed of bookings done: {Bookings} bookings", bookings.Length);
+    }
+
+    /// <summary>
+    /// The invoice of the confirmed booking of «Затишок Львів» (FR-31), opened by the corporate client's prepayment of
+    /// the first night by bank transfer, recorded by the accountant (FR-33). The payment goes into the history of the
+    /// booking through its event, as a real one does. Skipped when any invoice exists or the booking is missing.
+    /// </summary>
+    private static async Task SeedBillingAsync(ZatyshokDbContext db, ILogger logger, CancellationToken cancellationToken)
+    {
+        if (await db.Invoices.AnyAsync(cancellationToken))
+        {
+            logger.LogInformation("Development seed of invoices skipped: invoices already exist");
+            return;
+        }
+
+        var booking = await db.Bookings.AsNoTracking().SingleOrDefaultAsync(b => b.Id == BookingId(1), cancellationToken);
+        var accountant = UserId(7);
+        if (booking is not { Status: BookingStatus.Confirmed } || !await db.Users.AnyAsync(u => u.Id == accountant, cancellationToken))
+        {
+            logger.LogInformation("Development seed of invoices skipped: the confirmed demo booking or the accountant is missing");
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var nights = booking.Nights.OrderBy(n => n.Night).Select(n => new NightPrice(n.Night, n.Price)).ToList();
+        var invoice = new Invoice(booking.Id, booking.CorporateClientId, nights, now) { Id = InvoiceId(1) };
+        invoice.AddPayment(
+            PaymentKind.Payment, PaymentMethod.BankTransfer, nights[0].Price, now, "Передоплата першої ночі за договором", accountant, now, PaymentId(1));
+
+        db.Invoices.Add(invoice);
+        await db.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation("Development seed of invoices done: 1 invoice with a prepayment");
     }
 
     /// <summary>

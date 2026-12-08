@@ -609,7 +609,8 @@ public class Booking : IHasDomainEvents
             changedFields = earlier.ChangedFields.Union(changedFields).ToList();
         }
 
-        _domainEvents.Add(new BookingChanged(Details(), Status == BookingStatus.Confirmed, changedFields, nowUtc));
+        _domainEvents.Add(new BookingChanged(
+            Details(), Status == BookingStatus.Confirmed, changedFields, _nights.Select(n => new NightPrice(n.Night, n.Price)).ToList(), nowUtc));
     }
 
     private BookingDetails Details() => new(

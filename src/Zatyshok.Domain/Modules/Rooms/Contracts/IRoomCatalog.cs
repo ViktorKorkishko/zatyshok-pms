@@ -24,6 +24,10 @@ public sealed record HotelInfo(
 /// <param name="IsActive">Rooms of a deactivated category are not sold.</param>
 public sealed record RoomCategoryInfo(Guid Id, string Name, string? Description, int Capacity, bool IsActive);
 
+/// <summary>A service of the catalog (FR-32) as Billing sees it: the line of an invoice takes its name and price.</summary>
+/// <param name="IsActive">A deactivated service is not added to invoices.</param>
+public sealed record ServiceInfo(Guid Id, string Name, decimal Price, bool IsActive);
+
 /// <summary>Prices of the nights of a stay for a pair «hotel – category» (FR-08).</summary>
 public sealed record StayPrices(Guid HotelId, Guid RoomCategoryId, IReadOnlyList<NightPrice> Nights)
 {
@@ -33,8 +37,8 @@ public sealed record StayPrices(Guid HotelId, Guid RoomCategoryId, IReadOnlyList
 
 /// <summary>
 /// Public contract of the module «Номерний фонд і тарифи» (table 9.6): hotels, categories and night prices
-/// for other modules (9.4.1, rule 1): the part that the availability search and the bookings need. The services of
-/// the catalog come here later, with the invoice lines.
+/// for other modules (9.4.1, rule 1): the part that the availability search, the bookings, the front desk and the
+/// invoices need.
 /// </summary>
 public interface IRoomCatalog
 {
@@ -56,6 +60,9 @@ public interface IRoomCatalog
 
     /// <summary>All room categories of the network, active or not, by name.</summary>
     Task<IReadOnlyList<RoomCategoryInfo>> GetCategoriesAsync(CancellationToken cancellationToken);
+
+    /// <summary>The service of the catalog, active or not, or null when there is no such service.</summary>
+    Task<ServiceInfo?> FindServiceAsync(Guid serviceId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Prices of the nights from <paramref name="checkIn"/> to the day before <paramref name="checkOut"/> for

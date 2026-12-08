@@ -6,6 +6,7 @@ using Npgsql;
 using Zatyshok.Domain.Common;
 using Zatyshok.Infrastructure.Common;
 using Zatyshok.Infrastructure.Modules.Audit;
+using Zatyshok.Infrastructure.Modules.Billing;
 using Zatyshok.Infrastructure.Modules.Bookings;
 using Zatyshok.Infrastructure.Modules.Guests;
 using Zatyshok.Infrastructure.Modules.Housekeeping;
@@ -45,6 +46,7 @@ public static class DependencyInjection
         services.AddBookingsModule();
         services.AddNotificationsModule();
         services.AddHousekeepingModule();
+        services.AddBillingModule();
         return services;
     }
 

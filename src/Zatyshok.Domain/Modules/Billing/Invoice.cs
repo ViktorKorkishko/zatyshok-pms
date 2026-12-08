@@ -1,4 +1,5 @@
 using Zatyshok.Domain.Common;
+using Zatyshok.Domain.Modules.Billing.Events;
 
 namespace Zatyshok.Domain.Modules.Billing;
 
@@ -7,9 +8,10 @@ namespace Zatyshok.Domain.Modules.Billing;
 /// first prepayment or at check-in, always with one accommodation line per booking night
 /// (12.3.6). The payment state is derived from the sums after every change of a line or payment;
 /// Voided is final. The booking belongs to another module, so the invoice keeps BookingId only
-/// and receives the nights as <see cref="NightPrice"/> values.
+/// and receives the nights as <see cref="NightPrice"/> values. A payment raises <see cref="PaymentRecorded"/> for the
+/// history of the booking (table 9.7).
 /// </summary>
-public class Invoice
+public class Invoice : IHasDomainEvents
 {
     /// <summary>Text of an accommodation line; the night itself is in <see cref="InvoiceItem.ServiceDate"/>.</summary>
     public const string AccommodationDescription = "Проживання";
@@ -18,6 +20,7 @@ public class Invoice
     // EF Core reads and writes these fields directly.
     private readonly List<InvoiceItem> _items = new();
     private readonly List<Payment> _payments = new();
+    private readonly List<IDomainEvent> _domainEvents = new();
 
     // For EF Core.
     private Invoice()
@@ -66,6 +69,13 @@ public class Invoice
     public IReadOnlyCollection<Payment> Payments => _payments;
 
     public bool IsClosed => ClosedAtUtc is not null;
+
+    public IReadOnlyList<IDomainEvent> TakeDomainEvents()
+    {
+        var events = _domainEvents.ToList();
+        _domainEvents.Clear();
+        return events;
+    }
 
     /// <summary>
     /// T — sum of the lines. Uses Quantity × UnitPrice rather than <see cref="InvoiceItem.Amount"/>,
@@ -135,6 +145,7 @@ public class Invoice
     /// <summary>
     /// Records a payment or refund (FR-33). A payment above the balance is rejected (UC-18 A1);
     /// a refund cannot exceed what was paid. Allowed after closing: a debt may be paid later.
+    /// A service that repeats the operation after a failed commit passes the same <paramref name="paymentId"/>.
     /// </summary>
     public Payment AddPayment(
         PaymentKind kind,
@@ -143,7 +154,8 @@ public class Invoice
         DateTime paidAtUtc,
         string? note,
         Guid createdByUserId,
-        DateTime nowUtc)
+        DateTime nowUtc,
+        Guid? paymentId = null)
     {
         EnsureNotVoided("внести платіж");
         if (amount <= 0)
@@ -162,9 +174,10 @@ public class Invoice
             throw new DomainException("Сума повернення перевищує сплачену суму.");
         }
 
-        var payment = new Payment(Id, kind, method, amount, paidAtUtc, note, createdByUserId, nowUtc);
+        var payment = new Payment(Id, kind, method, amount, paidAtUtc, note, createdByUserId, nowUtc) { Id = paymentId ?? Guid.NewGuid() };
         _payments.Add(payment);
         RecalculateStatus();
+        _domainEvents.Add(new PaymentRecorded(BookingId, Id, payment.Id, kind == PaymentKind.Refund, method.ToString(), amount, createdByUserId, nowUtc));
         return payment;
     }
 
