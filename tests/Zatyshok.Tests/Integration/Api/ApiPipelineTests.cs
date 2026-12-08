@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Zatyshok.Api.Common.Errors;
+using Zatyshok.Infrastructure;
 
 namespace Zatyshok.Tests.Integration.Api;
 
@@ -49,6 +50,18 @@ public class ApiPipelineTests(ApiFixture api) : IClassFixture<ApiFixture>
         var firstId = Assert.Single(first.Headers.GetValues("X-Correlation-Id"));
         Assert.True(Guid.TryParse(firstId, out _));
         Assert.NotEqual(firstId, Assert.Single(second.Headers.GetValues("X-Correlation-Id")));
+    }
+
+    [Fact]
+    public async Task SwaggerDocumentCarriesTheVersionOfTheRelease()
+    {
+        var response = await api.Client.GetAsync("/swagger/v1/swagger.json");
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        var version = document.RootElement.GetProperty("info").GetProperty("version").GetString();
+
+        Assert.Equal(ReleaseInfo.Version, version);
+        Assert.Matches(@"^\d+\.\d+\.\d+$", version);
     }
 
     [Fact]

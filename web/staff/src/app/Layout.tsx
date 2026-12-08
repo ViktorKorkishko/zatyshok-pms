@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useHotelName } from '../api/lookups'
 import { menuFor, roleNames } from '../auth/roles'
 import { sessionStore, useUser } from '../auth/session'
+import { appVersion } from '../version'
 
 /**
  * The frame of every page: the menu of the role, the hotel or the network, the employee and the exit.
@@ -73,6 +74,7 @@ export function Layout() {
               {item.label}
             </NavLink>
           ))}
+          <span className="app-version">Версія {appVersion}</span>
         </nav>
       )}
       <main className="content">

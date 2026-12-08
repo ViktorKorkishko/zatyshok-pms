@@ -6,6 +6,7 @@ using Swashbuckle.AspNetCore.SwaggerGen;
 using Zatyshok.Api.Common.Authorization;
 using Zatyshok.Api.Common.Errors;
 using Zatyshok.Api.Common.Validation;
+using Zatyshok.Infrastructure;
 
 namespace Zatyshok.Api.Common.Swagger;
 
@@ -19,7 +20,7 @@ public static class SwaggerSetup
             options.SwaggerDoc("v1", new OpenApiInfo
             {
                 Title = "Затишок API",
-                Version = "v1",
+                Version = ReleaseInfo.Version,
                 Description = "REST API системи мережі готелів «Затишок». Вхід — POST /api/v1/auth/login; "
                     + "отриманий accessToken вставте через кнопку Authorize. Помилки повертаються у форматі "
                     + "ProblemDetails українською: 400 — некоректний запит, 401 — потрібно увійти, 403 — роль "

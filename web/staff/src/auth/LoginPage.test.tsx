@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { hotels, json, mockApi, renderApp } from '../test/api'
+import { appVersion } from '../version'
 import { sessionStore } from './session'
 
 const session = (role: string, isStaff = true, mustChangePassword = false) => ({
@@ -30,6 +31,7 @@ describe('LoginPage', () => {
     await signInWith('executive@zatyshok.ua', 'Zatyshok2026!')
 
     expect(await screen.findByRole('heading', { name: 'Звіти' })).toBeInTheDocument()
+    expect(screen.getByText(`Версія ${appVersion}`)).toBeInTheDocument()
     expect(sessionStore.get()?.user.role).toBe('Executive')
     expect(fake.called('POST', '/api/v1/auth/login')[0].body).toEqual({
       email: 'executive@zatyshok.ua',

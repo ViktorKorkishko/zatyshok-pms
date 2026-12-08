@@ -9,4 +9,8 @@ builder.Services.AddHostedService<OutboxWorker>();
 builder.Services.AddHostedService<ScheduledJobsWorker>();
 
 var host = builder.Build();
+
+host.Services.GetRequiredService<ILogger<Program>>()
+    .LogInformation("Zatyshok Worker {Version}, environment {Environment}", ReleaseInfo.Version, builder.Environment.EnvironmentName);
+
 host.Run();
