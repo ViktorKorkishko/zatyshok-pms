@@ -21,7 +21,8 @@ export function EditBookingDialog({ booking, onClose }: { booking: Booking; onCl
     mutationFn: (body: { checkIn: string; checkOut: string; roomCategoryId: string; guestsCount: number; wishes: string | null }) =>
       unwrap(api.PUT('/api/v1/bookings/{id}', { params: { path: { id: booking.id } }, body })),
     onSuccess: async (result) => {
-      await refresh('bookings', 'front-desk')
+      // New dates change the nights of a prepaid invoice too (FR-31).
+      await refresh('bookings', 'front-desk', 'invoices')
       toast(`Бронювання № ${result.number} змінено.`)
       onClose()
     },

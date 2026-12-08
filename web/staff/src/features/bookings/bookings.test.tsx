@@ -165,6 +165,75 @@ describe('BookingPage', () => {
   })
 })
 
+describe('BookingPage invoice', () => {
+  it('takes a prepayment of the full price before the check-in', async () => {
+    signIn({ role: 'Receptionist' })
+    const fake = mockApi({
+      'GET /api/v1/bookings/b-9': booking({ status: 'Confirmed' }),
+      'GET /api/v1/hotels': hotels,
+      'GET /api/v1/room-categories': categories,
+      'GET /api/v1/invoices': page([]),
+      'POST /api/v1/payments': () => json(201, {}),
+    })
+    renderApp('/bookings/b-9')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Прийняти передоплату' }))
+    const dialog = screen.getByRole('dialog', { name: 'Прийняти оплату' })
+    expect(within(dialog).getByLabelText('Сума, грн')).toHaveValue('12000.00')
+    await userEvent.clear(within(dialog).getByLabelText('Сума, грн'))
+    await userEvent.type(within(dialog).getByLabelText('Сума, грн'), '6000')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Прийняти оплату' }))
+
+    expect(await screen.findByText(/Оплату 6 000,00 грн прийнято/)).toBeInTheDocument()
+    expect(fake.called('POST', '/api/v1/payments')[0].body).toEqual({ bookingId: 'b-9', kind: 'Payment', method: 'Card', amount: 6000 })
+  })
+
+  it('reloads the invoice of a prepaid booking after its dates change', async () => {
+    signIn({ role: 'Receptionist' })
+    const fake = mockApi({
+      'GET /api/v1/bookings/b-9': booking({ status: 'Confirmed' }),
+      'GET /api/v1/hotels': hotels,
+      'GET /api/v1/room-categories': categories,
+      'GET /api/v1/invoices': page([]),
+      'PUT /api/v1/bookings/b-9': () => json(200, booking({ status: 'Confirmed', nightCount: 3 })),
+    })
+    renderApp('/bookings/b-9')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Змінити' }))
+    const dialog = screen.getByRole('dialog', { name: 'Зміна бронювання № 100009' })
+    const invoiceRequests = fake.called('GET', '/api/v1/invoices').length
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Зберегти зміни' }))
+
+    expect(await screen.findByText('Бронювання № 100009 змінено.')).toBeInTheDocument()
+    expect(fake.called('GET', '/api/v1/invoices').length).toBeGreaterThan(invoiceRequests)
+  })
+
+  it('offers no prepayment to the hotel manager or after the check-in', async () => {
+    signIn({ role: 'HotelManager' })
+    mockApi({
+      'GET /api/v1/bookings/b-9': booking({ status: 'Confirmed' }),
+      'GET /api/v1/hotels': hotels,
+      'GET /api/v1/room-categories': categories,
+      'GET /api/v1/invoices': page([]),
+    })
+    const { unmount } = renderApp('/bookings/b-9')
+    expect(await screen.findByText(/Рахунок відкриється під час заселення/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Прийняти передоплату' })).not.toBeInTheDocument()
+    unmount()
+
+    signIn({ role: 'Receptionist' })
+    mockApi({
+      'GET /api/v1/bookings/b-9': booking({ status: 'CheckedIn' }),
+      'GET /api/v1/hotels': hotels,
+      'GET /api/v1/room-categories': categories,
+      'GET /api/v1/invoices': page([]),
+    })
+    renderApp('/bookings/b-9')
+    expect(await screen.findByText(/Рахунок відкриється під час заселення/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Прийняти передоплату' })).not.toBeInTheDocument()
+  })
+})
+
 describe('NewBookingPage', () => {
   it('books a free category for a found guest in three steps', async () => {
     signIn({ role: 'Receptionist' })

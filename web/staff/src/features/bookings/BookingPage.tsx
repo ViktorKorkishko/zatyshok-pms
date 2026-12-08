@@ -161,7 +161,12 @@ export function BookingPage() {
             </dl>
           </div>
 
-          {allows(user.role, 'viewInvoices') ? <InvoicePanel bookingId={data.id} /> : null}
+          {allows(user.role, 'viewInvoices') ? (
+            <InvoicePanel
+              bookingId={data.id}
+              prepayment={['New', 'Confirmed'].includes(data.status) ? data.totalPrice : undefined}
+            />
+          ) : null}
 
           <div className="section">
             <h2>Ночі</h2>
