@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Audit.Contracts;
 using Zatyshok.Domain.Modules.Billing;
+using Zatyshok.Domain.Modules.Billing.Contracts;
 using Zatyshok.Domain.Modules.Bookings.Events;
 using Zatyshok.Infrastructure.Common;
 
@@ -13,6 +14,7 @@ public static class BillingModule
     public static IServiceCollection AddBillingModule(this IServiceCollection services)
     {
         services.AddScoped<InvoiceService>();
+        services.AddScoped<IInvoiceLedger, InvoiceLedger>();
 
         // Table 9.7: the invoice of a prepaid booking follows its nights.
         services.AddScoped<IDomainEventHandler<BookingChanged>, InvoiceNightsSync>();

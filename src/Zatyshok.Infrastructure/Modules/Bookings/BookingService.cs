@@ -455,22 +455,9 @@ public class BookingService(
         return prices.Nights;
     }
 
-    private async Task EnsureAvailableAsync(
+    private Task EnsureAvailableAsync(
         HotelInfo hotel, RoomCategoryInfo category, DateOnly checkIn, DateOnly checkOut, Guid? excludedBookingId, CancellationToken cancellationToken)
-    {
-        var rooms = (await inventory.GetSellableRoomsAsync([hotel.Id], [category.Id], cancellationToken)).SingleOrDefault();
-        var booked = await BookedRooms.CountPerNightAsync(db, [hotel.Id], [category.Id], checkIn, checkOut, cancellationToken, excludedBookingId);
-        var freeRooms = AvailabilityCalculator.FreeRoomsPerNight(
-            rooms?.Count ?? 0, booked.GetValueOrDefault((hotel.Id, category.Id)) ?? new Dictionary<DateOnly, int>(), checkIn, checkOut);
-
-        if (AvailabilityCalculator.AvailableRooms(freeRooms) < 1)
-        {
-            var night = freeRooms.First(n => n.FreeRooms < 1).Night;
-            throw new NoAvailabilityException(
-                $"У готелі «{hotel.Name}» немає вільних номерів категорії «{category.Name}» на ніч з {night:dd.MM.yyyy} на {night.AddDays(1):dd.MM.yyyy}. "
-                + "Оберіть інші дати або категорію.");
-        }
-    }
+        => CategoryAvailability.EnsureAvailableAsync(db, inventory, hotel, category, checkIn, checkOut, excludedBookingId, cancellationToken);
 
     // Nights that stay in a changed period keep the price of the booking time (UC-11); the others take the tariff.
     private static IReadOnlyList<NightPrice> KeepPricesOfStayingNights(Booking booking, IReadOnlyList<NightPrice> tariff)

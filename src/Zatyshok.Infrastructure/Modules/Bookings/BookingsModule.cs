@@ -9,7 +9,7 @@ namespace Zatyshok.Infrastructure.Modules.Bookings;
 
 /// <summary>
 /// Services of the module «Бронювання» (table 9.6): the availability search, the bookings of the staff and the guests,
-/// and the bookings for other modules.
+/// the bookings for other modules and the changes of the front desk.
 /// </summary>
 public static class BookingsModule
 {
@@ -19,6 +19,7 @@ public static class BookingsModule
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<BookingService>();
         services.AddScoped<IBookingDirectory, BookingDirectory>();
+        services.AddScoped<IStayDesk, StayDesk>();
 
         // Table 9.7: a payment of the booking's invoice goes into its history.
         services.AddScoped<IDomainEventHandler<PaymentRecorded>, PaymentHistory>();
