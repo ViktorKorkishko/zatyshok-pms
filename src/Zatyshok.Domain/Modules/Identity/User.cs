@@ -126,12 +126,15 @@ public class User : IHasDomainEvents
 
     /// <summary>
     /// Sets a temporary password given by the administrator (UC-10): the user changes it at the first login. The
-    /// letter with it is sent by the handler of <see cref="TemporaryPasswordIssued"/>.
+    /// letter with it is sent by the handler of <see cref="TemporaryPasswordIssued"/>. A lockout after failed logins
+    /// is lifted: the administrator has checked who asks, and the new password is not a guess.
     /// </summary>
     public void SetTemporaryPassword(string passwordHash, string temporaryPassword, bool isNewAccount, DateTime nowUtc)
     {
         PasswordHash = RequirePasswordHash(passwordHash);
         MustChangePassword = true;
+        FailedLoginCount = 0;
+        LockoutEndUtc = null;
         _domainEvents.Add(new TemporaryPasswordIssued(Id, Email, FullName ?? Email, temporaryPassword, isNewAccount, nowUtc));
     }
 
