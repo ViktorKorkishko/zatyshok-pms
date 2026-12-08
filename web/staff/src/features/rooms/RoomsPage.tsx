@@ -8,6 +8,7 @@ import { roomStatusNames } from '../../format'
 import { Empty, ErrorAlert, Field, Loading, PageHeader } from '../../ui/controls'
 import { HotelSelect } from '../../ui/HotelSelect'
 import { RoomDialog } from './RoomDialog'
+import { RoomFormDialog } from './RoomFormDialog'
 
 const statuses: RoomStatus[] = ['Free', 'Reserved', 'Occupied', 'Dirty', 'OutOfOrder']
 
@@ -28,6 +29,7 @@ export function RoomsPage() {
   const categories = useRoomCategories()
   const [params, setParams] = useSearchParams()
   const [selected, setSelected] = useState<Room | null>(null)
+  const [adding, setAdding] = useState(false)
   const status = params.get('status') as RoomStatus | null
   const categoryId = params.get('category') ?? ''
   const inactive = params.get('inactive') === '1'
@@ -46,7 +48,13 @@ export function RoomsPage() {
   const count = (value: RoomStatus) => inCategory.filter((room) => room.status === value).length
   return (
     <section>
-      <PageHeader title="Номери" />
+      <PageHeader title="Номери">
+        {allows(user.role, 'manageRooms') ? (
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)} disabled={!(user.hotelId ?? hotelId)}>
+            Додати номер
+          </button>
+        ) : null}
+      </PageHeader>
       <div className="filters">
         {user.hotelId ? null : (
           <Field label="Готель">
@@ -120,6 +128,7 @@ export function RoomsPage() {
         </div>
       ))}
       {selected ? <RoomDialog room={selected} onClose={() => setSelected(null)} /> : null}
+      {adding ? <RoomFormDialog hotelId={user.hotelId ?? hotelId} onClose={() => setAdding(false)} /> : null}
     </section>
   )
 }

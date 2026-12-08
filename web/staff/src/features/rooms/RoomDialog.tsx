@@ -11,6 +11,7 @@ import { ErrorAlert, Field, Notice } from '../../ui/controls'
 import { Dialog } from '../../ui/Dialog'
 import { useToast } from '../../ui/toasts'
 import { ReportIssueDialog, ResolveIssueDialog } from '../maintenance/IssueDialogs'
+import { RoomFormDialog } from './RoomFormDialog'
 import { RoomStatusBadge } from './RoomStatusBadge'
 
 /**
@@ -24,6 +25,8 @@ export function RoomDialog({ room: listed, onClose }: { room: Room; onClose: () 
   const [reporting, setReporting] = useState(false)
   const [resolving, setResolving] = useState<MaintenanceIssue | null>(null)
   const [confirmingSwitch, setConfirmingSwitch] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [note, setNote] = useState('')
 
   const room = useQuery({
@@ -60,6 +63,18 @@ export function RoomDialog({ room: listed, onClose }: { room: Room; onClose: () 
       toast(result.isActive ? `Номер ${result.number} знову діє.` : `Номер ${result.number} деактивовано.`)
       onClose()
     },
+  })
+
+  // A room without bookings, tasks and faults is deleted; one with history is only deactivated (UC-08), as the API
+  // answers.
+  const remove = useMutation({
+    mutationFn: () => unwrap(api.DELETE('/api/v1/rooms/{id}', { params: { path: { id: room.id } } })),
+    onSuccess: async () => {
+      await refresh('rooms', 'front-desk')
+      toast(`Номер ${room.number} видалено.`)
+      onClose()
+    },
+    onError: () => setConfirmingDelete(false),
   })
 
   function submitNote(event: FormEvent<HTMLFormElement>) {
@@ -145,6 +160,41 @@ export function RoomDialog({ room: listed, onClose }: { room: Room; onClose: () 
           <Notice>Номер призначено гостю: щоб вивести його на ремонт, рецепція спершу знімає призначення.</Notice>
         ) : null}
 
+        {allows(user.role, 'manageRooms') ? (
+          <div className="card">
+            <ErrorAlert error={remove.error} />
+            {confirmingDelete ? (
+              <>
+                <p>Номер {room.number} буде видалено назавжди. Видалити?</p>
+                <div className="form-actions">
+                  <button type="button" className="btn" onClick={() => setConfirmingDelete(false)}>
+                    Ні
+                  </button>
+                  <button type="button" className="btn btn-danger-fill" disabled={remove.isPending} onClick={() => remove.mutate()}>
+                    Так, видалити
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="form-actions">
+                <button type="button" className="btn" onClick={() => setEditing(true)}>
+                  Змінити характеристики
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    remove.reset()
+                    setConfirmingDelete(true)
+                  }}
+                >
+                  Видалити номер
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
+
         {allows(user.role, 'switchRoomService') ? (
           <div className="card">
             <ErrorAlert error={switchService.error} />
@@ -179,6 +229,7 @@ export function RoomDialog({ room: listed, onClose }: { room: Room; onClose: () 
       </div>
       {reporting ? <ReportIssueDialog room={room} onClose={() => setReporting(false)} /> : null}
       {resolving ? <ResolveIssueDialog issue={resolving} onClose={() => setResolving(null)} /> : null}
+      {editing ? <RoomFormDialog room={room} onClose={() => setEditing(false)} /> : null}
     </Dialog>
   )
 }
