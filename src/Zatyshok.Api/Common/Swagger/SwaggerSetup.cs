@@ -47,6 +47,10 @@ public static class SwaggerSetup
             // Non-nullable reference properties (string Name) are shown as not nullable.
             options.SupportNonNullableReferenceTypes();
 
+            // A property of an enum or DTO type refers to its schema through allOf, so that a nullable one
+            // (DocumentType? DocumentType) keeps "nullable": true, which a bare $ref cannot carry.
+            options.UseAllOfToExtendReferenceSchemas();
+
             options.SchemaFilter<ResponseFieldsRequiredSchemaFilter>();
 
             options.OperationFilter<AllowedRolesOperationFilter>();

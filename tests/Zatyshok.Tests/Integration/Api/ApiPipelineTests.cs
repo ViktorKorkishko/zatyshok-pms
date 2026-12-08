@@ -131,6 +131,10 @@ public class ApiPipelineTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.False(booking.GetProperty("id").TryGetProperty("nullable", out _));
         Assert.True(booking.GetProperty("roomId").GetProperty("nullable").GetBoolean());
 
+        // A nullable enum or DTO keeps null: a guest may have no document yet, an arrival no invoice.
+        Assert.True(schemas.GetProperty("GuestResponse").GetProperty("properties").GetProperty("documentType").GetProperty("nullable").GetBoolean());
+        Assert.True(schemas.GetProperty("StayResponse").GetProperty("properties").GetProperty("invoice").GetProperty("nullable").GetBoolean());
+
         // A request keeps optional fields: CheckOutRequest works without a body.
         Assert.False(schemas.GetProperty("CheckOutRequest").TryGetProperty("required", out _));
     }

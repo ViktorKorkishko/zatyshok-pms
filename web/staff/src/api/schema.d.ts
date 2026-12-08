@@ -173,7 +173,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "email": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -259,7 +259,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "refreshToken": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -343,7 +343,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "refreshToken": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -411,7 +411,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "email": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -497,7 +497,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "token": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -565,7 +565,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "email": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -632,7 +632,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "token": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -718,7 +718,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "currentPassword": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -1084,7 +1084,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "hotelId": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -1311,7 +1311,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "checkIn": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -1573,7 +1573,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "reason": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -2036,7 +2036,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "roomId": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -2296,7 +2296,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "roomId": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -2667,7 +2667,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "lastName": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -2855,7 +2855,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "lastName": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -3060,7 +3060,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "name": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -3215,7 +3215,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "name": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -3726,7 +3726,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "roomId": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -4068,7 +4068,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "assignedToUserId": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -4770,7 +4770,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "serviceId": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -5026,7 +5026,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "reason": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -5267,7 +5267,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "roomId": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -5506,7 +5506,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "resolutionNote": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -5738,7 +5738,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "hotelId": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -5962,7 +5962,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "checkIn": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -6218,7 +6218,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "bookingId": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -6361,7 +6361,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "reason": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -6596,7 +6596,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "hotelId": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -6817,7 +6817,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "basePricePerNight": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -7345,7 +7345,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "name": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -7517,7 +7517,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "name": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -8051,7 +8051,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "number": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -8278,7 +8278,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "number": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -8517,7 +8517,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "note": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -8962,7 +8962,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "name": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -9183,7 +9183,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "name": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -9489,7 +9489,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "name": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -9693,7 +9693,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "name": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -10226,7 +10226,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "email": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -10431,7 +10431,7 @@ export interface paths {
                          *       "status": 400,
                          *       "detail": "Перевірте значення полів, перелічених в errors.",
                          *       "errors": {
-                         *         "fullName": [
+                         *         "id": [
                          *           "Некоректне значення."
                          *         ]
                          *       },
@@ -10918,6 +10918,11 @@ export interface components {
              * @example 22222222-2222-2222-2222-222222222201
              */
             hotelId: string | null;
+            /**
+             * @description Дія: Create — створення, Update — зміна, StatusChange — зміна стану, Delete — видалення, Login — вхід,
+             *     LoginFailed — невдалий вхід, Lockout — тимчасове блокування, PasswordChange — зміна пароля.
+             * @example StatusChange
+             */
             action: components["schemas"]["AuditAction"];
             /**
              * @description Тип сутності: Booking, Room, User.
@@ -11044,6 +11049,11 @@ export interface components {
              * @description Хто: обліковий запис працівника або гостя; порожньо — система.
              */
             authorUserId: string | null;
+            /**
+             * @description Що сталося: Created — створення, FieldChanged — зміна поля, StatusChanged — зміна статусу, PaymentRecorded —
+             *     платіж або повернення в рахунку.
+             * @example FieldChanged
+             */
             eventType: components["schemas"]["BookingHistoryEventType"];
             /**
              * @description Поле: CheckInDate, CheckOutDate, RoomCategoryId, GuestsCount, Wishes, TotalPrice, Status тощо.
@@ -11121,6 +11131,11 @@ export interface components {
              * @example 100001
              */
             number: number;
+            /**
+             * @description Статус (рисунок 6.1): New — нове, Confirmed — підтверджене, CheckedIn — гість заселений, Completed —
+             *     завершене, Cancelled — скасоване, NoShow — неявка.
+             * @example Confirmed
+             */
             status: components["schemas"]["BookingStatus"];
             /**
              * Format: uuid
@@ -11191,6 +11206,10 @@ export interface components {
              * @example 2
              */
             guestsCount: number;
+            /**
+             * @description Джерело: Portal — портал, Phone — телефон, Email — пошта, WalkIn — особисто, Agency — агенція.
+             * @example Phone
+             */
             source: components["schemas"]["BookingSource"];
             /**
              * Format: double
@@ -11265,6 +11284,11 @@ export interface components {
              * @example 100001
              */
             number: number;
+            /**
+             * @description Статус (рисунок 6.1): New — нове, Confirmed — підтверджене, CheckedIn — гість заселений, Completed —
+             *     завершене, Cancelled — скасоване, NoShow — неявка.
+             * @example Confirmed
+             */
             status: components["schemas"]["BookingStatus"];
             /**
              * Format: uuid
@@ -11335,6 +11359,10 @@ export interface components {
              * @example 2
              */
             guestsCount: number;
+            /**
+             * @description Джерело: Portal — портал, Phone — телефон, Email — пошта, WalkIn — особисто, Agency — агенція.
+             * @example Phone
+             */
             source: components["schemas"]["BookingSource"];
             /**
              * Format: double
@@ -11627,7 +11655,13 @@ export interface components {
              * @example UA
              */
             citizenship?: string | null;
-            documentType?: components["schemas"]["DocumentType"];
+            /**
+             * @description Тип документа: Passport — паспорт громадянина України (книжечка), IdCard — ID-картка, ForeignPassport —
+             *     закордонний паспорт, Other — інший. Вказується разом з номером документа; обов'язковий лише під час
+             *     заселення (FR-23).
+             * @example IdCard
+             */
+            documentType?: components["schemas"]["DocumentType"] | null;
             /**
              * @description Номер документа, до 32 символів; разом з типом документа.
              * @example 004512345
@@ -11694,7 +11728,11 @@ export interface components {
              * @example UA
              */
             citizenship: string | null;
-            documentType: components["schemas"]["DocumentType"];
+            /**
+             * @description Тип документа.
+             * @example Passport
+             */
+            documentType: components["schemas"]["DocumentType"] | null;
             /**
              * @description Номер документа.
              * @example МК123456
@@ -11817,6 +11855,7 @@ export interface components {
              * @example Затишок Львів
              */
             hotelName: string;
+            /** @description Показники за весь період. */
             figures: components["schemas"]["OccupancyFiguresResponse"];
         };
         /**
@@ -12003,6 +12042,7 @@ export interface components {
              * @example Затишок Львів
              */
             hotelName: string;
+            /** @description Показники за весь період. */
             figures: components["schemas"]["RevenueFiguresResponse"];
         };
         /** @description Покоївка готелю, якій можна призначити завдання. */
@@ -12049,7 +12089,15 @@ export interface components {
              * @description Бронювання, після виїзду за яким створено завдання.
              */
             bookingId: string | null;
+            /**
+             * @description Тип: AfterDeparture — після виїзду, Routine — поточне, Deep — генеральне.
+             * @example Deep
+             */
             type: components["schemas"]["HousekeepingTaskType"];
+            /**
+             * @description Стан: New — нове, Assigned — призначене, InProgress — в роботі, Done — виконано, Cancelled — скасоване.
+             * @example Assigned
+             */
             status: components["schemas"]["HousekeepingTaskStatus"];
             /**
              * Format: int32
@@ -12148,6 +12196,10 @@ export interface components {
              * @description Ідентифікатор позиції.
              */
             id: string;
+            /**
+             * @description Accommodation — ніч проживання, Service — послуга з довідника.
+             * @example Accommodation
+             */
             kind: components["schemas"]["InvoiceItemKind"];
             /**
              * Format: uuid
@@ -12236,6 +12288,10 @@ export interface components {
              * @description Корпоративний клієнт, який оплачує проживання (FR-26).
              */
             corporateClientId: string | null;
+            /**
+             * @description Стан оплати: Open — відкритий, PartiallyPaid — частково оплачений, Paid — оплачений, Voided — анульований.
+             * @example PartiallyPaid
+             */
             status: components["schemas"]["InvoiceStatus"];
             /**
              * Format: double
@@ -12471,7 +12527,11 @@ export interface components {
              * @example 2
              */
             guestsCount?: number | null;
-            source?: components["schemas"]["BookingSource"];
+            /**
+             * @description Джерело бронювання: Phone — телефон, Email — пошта, WalkIn — особисто, Agency — агенція.
+             * @example Phone
+             */
+            source?: components["schemas"]["BookingSource"] | null;
             /**
              * @description Побажання (поверх, тип ліжка), до 1000 символів.
              * @example Тихий номер, подалі від ліфта
@@ -12557,7 +12617,11 @@ export interface components {
              * @example 33333333-3333-3333-3333-333333330001
              */
             roomId?: string;
-            type?: components["schemas"]["HousekeepingTaskType"];
+            /**
+             * @description Тип: Routine — поточне прибирання, Deep — генеральне. Завдання після виїзду створює система.
+             * @example Routine
+             */
+            type?: components["schemas"]["HousekeepingTaskType"] | null;
             /**
              * Format: int32
              * @description Пріоритет: 1 — високий, 2 — звичайний (типово), 3 — низький.
@@ -12603,8 +12667,16 @@ export interface components {
              * @example bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb02
              */
             bookingId?: string;
+            /**
+             * @description Payment — платіж (типово), Refund — повернення переплати.
+             * @example Payment
+             */
             kind?: components["schemas"]["PaymentKind"];
-            method?: components["schemas"]["PaymentMethod"];
+            /**
+             * @description Cash — готівка, Card — платіжна картка, BankTransfer — безготівковий переказ.
+             * @example Card
+             */
+            method?: components["schemas"]["PaymentMethod"] | null;
             /**
              * Format: double
              * @description Сума, грн: більша за нуль, з точністю до копійки; платіж — не більший за залишок.
@@ -12801,6 +12873,7 @@ export interface components {
              * @example 2027-03-01
              */
             end: string;
+            /** @description Показники. */
             figures: components["schemas"]["OccupancyFiguresResponse"];
         };
         /** @description Звіт про завантаження (FR-35). */
@@ -12820,11 +12893,13 @@ export interface components {
              * @description Готель звіту; null — уся мережа.
              */
             hotelId: string | null;
+            /** @description Розбивка: Day або Month. */
             groupBy: components["schemas"]["ReportGrouping"];
             /** @description Дні або місяці періоду; крайній місяць охоплює лише свої дні в періоді. */
             periods: components["schemas"]["OccupancyPeriodResponse"][];
             /** @description Готелі звіту за весь період, за назвою. */
             hotels: components["schemas"]["HotelOccupancyResponse"][];
+            /** @description Разом за період. */
             total: components["schemas"]["OccupancyFiguresResponse"];
         };
         /** @enum {string} */
@@ -12839,7 +12914,15 @@ export interface components {
              * @example dddddddd-dddd-dddd-dddd-dddddddddd01
              */
             id: string;
+            /**
+             * @description Payment — платіж, Refund — повернення.
+             * @example Payment
+             */
             kind: components["schemas"]["PaymentKind"];
+            /**
+             * @description Cash — готівка, Card — платіжна картка, BankTransfer — безготівковий переказ.
+             * @example BankTransfer
+             */
             method: components["schemas"]["PaymentMethod"];
             /**
              * Format: double
@@ -13088,6 +13171,7 @@ export interface components {
              * @example 2027-03-31
              */
             end: string;
+            /** @description Показники. */
             figures: components["schemas"]["RevenueFiguresResponse"];
         };
         /** @description Звіт про доходи (FR-36). */
@@ -13107,11 +13191,13 @@ export interface components {
              * @description Готель звіту; null — уся мережа.
              */
             hotelId: string | null;
+            /** @description Розбивка: Day або Month. */
             groupBy: components["schemas"]["ReportGrouping"];
             /** @description Дні або місяці періоду; крайній місяць охоплює лише свої дні в періоді. */
             periods: components["schemas"]["RevenuePeriodResponse"][];
             /** @description Порівняння готелів за весь період, за назвою. */
             hotels: components["schemas"]["HotelRevenueResponse"][];
+            /** @description Разом за період. */
             total: components["schemas"]["RevenueFiguresResponse"];
         };
         /** @description Роль персоналу (таблиця 4.1). */
@@ -13352,6 +13438,11 @@ export interface components {
              * @example Скриплять двері шафи.
              */
             notes: string | null;
+            /**
+             * @description Стан номера (рисунок 6.2): Free — вільний, Reserved — заброньований (попередньо призначений),
+             *     Occupied — зайнятий, Dirty — потребує прибирання, OutOfOrder — на ремонті.
+             * @example Free
+             */
             status: components["schemas"]["RoomStatus"];
             /**
              * @description Чи діє номер; деактивований номер не враховується в доступності (UC-08).
@@ -13590,6 +13681,7 @@ export interface components {
              *     12 годин після входу; для гостя за 30 днів після входу (NFR-07).
              */
             refreshTokenExpiresAtUtc: string;
+            /** @description Користувач сесії. */
             user: components["schemas"]["SignedInUserResponse"];
         };
         /** @description Користувач, який увійшов: роль та область видимості визначають доступні дії (FR-02). */
@@ -13666,6 +13758,10 @@ export interface components {
              * @example 22222222-2222-2222-2222-222222222201
              */
             hotelId: string | null;
+            /**
+             * @description Стан: Active — активний, Blocked — заблокований адміністратором.
+             * @example Active
+             */
             status: components["schemas"]["UserStatus"];
             /**
              * @description Тимчасовий пароль ще не змінено.
@@ -13836,7 +13932,8 @@ export interface components {
              * @example 4400
              */
             totalPrice: number;
-            invoice: components["schemas"]["StayInvoiceResponse"];
+            /** @description Рахунок; немає — ще не відкритий (його відкриває передоплата або заселення). */
+            invoice: components["schemas"]["StayInvoiceResponse"] | null;
         };
         /** @description Зміна облікового запису співробітника (UC-10): ПІБ, роль і готель замінюються всі разом. */
         UpdateStaffAccountRequest: {
