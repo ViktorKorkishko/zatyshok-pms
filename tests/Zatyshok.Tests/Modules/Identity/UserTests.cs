@@ -171,6 +171,17 @@ public class UserTests
     }
 
     [Fact]
+    public void PasswordSetByTheLinkFromTheLetterLiftsTheLockout()
+    {
+        var user = LockedOutUser();
+
+        user.ChangePassword("new-hash");
+
+        Assert.Equal((0, (DateTime?)null), (user.FailedLoginCount, user.LockoutEndUtc));
+        Assert.False(user.IsLockedOut(Now.AddMinutes(1)));
+    }
+
+    [Fact]
     public void OnlyAnUnconfirmedAccountAnnouncesARegistration()
     {
         var guest = UserIn(UserStatus.PendingConfirmation);

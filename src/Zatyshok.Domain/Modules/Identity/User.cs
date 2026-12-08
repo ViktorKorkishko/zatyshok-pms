@@ -138,11 +138,17 @@ public class User : IHasDomainEvents
         _domainEvents.Add(new TemporaryPasswordIssued(Id, Email, FullName ?? Email, temporaryPassword, isNewAccount, nowUtc));
     }
 
-    /// <summary>A new password chosen by the user (UC-03 step 3, UC-10 first login); a temporary one is no longer asked to change.</summary>
+    /// <summary>
+    /// A new password chosen by the user (UC-03 step 3, UC-10 first login); a temporary one is no longer asked to change.
+    /// A lockout after failed logins is lifted: the user has proved who they are by the link from the letter or the
+    /// current password, and the failed attempts guessed the old password.
+    /// </summary>
     public void ChangePassword(string passwordHash)
     {
         PasswordHash = RequirePasswordHash(passwordHash);
         MustChangePassword = false;
+        FailedLoginCount = 0;
+        LockoutEndUtc = null;
     }
 
     /// <summary>Emails are stored and looked up in lower case (FR-01, UC-01 A1).</summary>
