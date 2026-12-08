@@ -53,10 +53,14 @@ internal sealed class StayDesk(
     public async Task CheckOutAsync(Guid bookingId, CancellationToken cancellationToken)
         => (await FindAsync(bookingId, cancellationToken)).CheckOut(currentUser.UserId, Now());
 
-    // Tracked: the change is saved by the caller, together with the room and the invoice.
+    // Tracked: the change is saved by the caller, together with the room and the invoice. The row is locked first,
+    // so a no-show marked by the Worker in the meantime is seen here (BookingLock).
     private async Task<Booking> FindAsync(Guid bookingId, CancellationToken cancellationToken)
-        => await db.Bookings.SingleOrDefaultAsync(b => b.Id == bookingId, cancellationToken)
-           ?? throw new NotFoundException("Бронювання не знайдено.");
+    {
+        await BookingLock.LockAsync(db, bookingId, cancellationToken);
+        return await db.Bookings.SingleOrDefaultAsync(b => b.Id == bookingId, cancellationToken)
+            ?? throw new NotFoundException("Бронювання не знайдено.");
+    }
 
     private DateTime Now() => time.GetUtcNow().UtcDateTime;
 }

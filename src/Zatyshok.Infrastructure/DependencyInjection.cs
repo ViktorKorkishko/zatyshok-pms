@@ -15,6 +15,7 @@ using Zatyshok.Infrastructure.Modules.Identity;
 using Zatyshok.Infrastructure.Modules.Notifications;
 using Zatyshok.Infrastructure.Modules.Rooms;
 using Zatyshok.Infrastructure.Persistence;
+using Zatyshok.Infrastructure.Scheduling;
 
 namespace Zatyshok.Infrastructure;
 
@@ -38,6 +39,10 @@ public static class DependencyInjection
 
         // The hotels of the records of a request, for the audit entries of records that do not keep their hotel.
         services.AddScoped<KnownHotels>();
+
+        // The scheduled jobs of the Worker; each module registers its own (AddScheduledJob).
+        services.AddOptions<ScheduledJobSettings>().BindConfiguration(ScheduledJobSettings.Section);
+        services.AddSingleton<ScheduledJobRunner>();
 
         // Application services of the modules (9.4.1); each module registers its own.
         services.AddAuditModule();

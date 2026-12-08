@@ -6,6 +6,7 @@ using Zatyshok.Worker;
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddZatyshokInfrastructure(builder.Configuration);
 builder.Services.AddHostedService<OutboxWorker>();
+builder.Services.AddHostedService<ScheduledJobsWorker>();
 
 var host = builder.Build();
 host.Run();

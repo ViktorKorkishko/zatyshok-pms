@@ -4,6 +4,7 @@ using Zatyshok.Domain.Modules.Audit.Contracts;
 using Zatyshok.Domain.Modules.Billing.Events;
 using Zatyshok.Domain.Modules.Bookings;
 using Zatyshok.Domain.Modules.Bookings.Contracts;
+using Zatyshok.Infrastructure.Scheduling;
 
 namespace Zatyshok.Infrastructure.Modules.Bookings;
 
@@ -20,6 +21,9 @@ public static class BookingsModule
         services.AddScoped<BookingService>();
         services.AddScoped<IBookingDirectory, BookingDirectory>();
         services.AddScoped<IStayDesk, StayDesk>();
+
+        // FR-15: the Worker marks the no-shows.
+        services.AddScheduledJob<NoShowJob>(NoShowJob.Name);
 
         // Table 9.7: a payment of the booking's invoice goes into its history.
         services.AddScoped<IDomainEventHandler<PaymentRecorded>, PaymentHistory>();

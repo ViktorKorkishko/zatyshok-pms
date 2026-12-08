@@ -24,7 +24,12 @@ public sealed class WorkerFixture : PostgresDatabaseFixture
         Services = BuildServices();
     }
 
-    public ServiceProvider BuildServices(IDictionary<string, string?>? settings = null)
+    /// <param name="clock">Replaces the clock, e.g. to run the jobs a few days later.</param>
+    /// <param name="configure">Further changes of the services, e.g. a test job.</param>
+    public ServiceProvider BuildServices(
+        IDictionary<string, string?>? settings = null,
+        TimeProvider? clock = null,
+        Action<IServiceCollection>? configure = null)
     {
         var values = new Dictionary<string, string?> { ["ConnectionStrings:Default"] = ConnectionString };
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
@@ -38,6 +43,12 @@ public sealed class WorkerFixture : PostgresDatabaseFixture
         services.AddSingleton<IConfiguration>(configuration);
         services.AddZatyshokInfrastructure(configuration);
         services.Replace(ServiceDescriptor.Scoped<ILetterSender>(_ => Sender));
+        if (clock is not null)
+        {
+            services.Replace(ServiceDescriptor.Singleton(clock));
+        }
+
+        configure?.Invoke(services);
         return services.BuildServiceProvider();
     }
 
@@ -53,6 +64,12 @@ public sealed class WorkerFixture : PostgresDatabaseFixture
         await Services.DisposeAsync();
         await base.DisposeAsync();
     }
+}
+
+/// <summary>The real clock moved by <paramref name="shift"/>: «today» of every hotel moves with it.</summary>
+public sealed class ShiftedClock(TimeSpan shift) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + shift;
 }
 
 /// <summary>Records the letters instead of sending them; fails for the recipients in <see cref="FailFor"/>.</summary>
