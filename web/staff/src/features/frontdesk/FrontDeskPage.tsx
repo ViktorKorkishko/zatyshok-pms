@@ -64,7 +64,13 @@ function StayTable({ stays, empty, action }: StayTableProps) {
                 )}
               </td>
               <td>{stay.roomCategoryName}</td>
-              <td>{stay.roomNumber ?? '—'}</td>
+              <td>
+                {stay.roomNumber ?? (stay.hasReadyRoom === null ? '—' : null)}
+                {stay.roomNumber === null && stay.hasReadyRoom === true ? <Badge tone="success">номер готовий</Badge> : null}
+                {stay.roomNumber === null && stay.hasReadyRoom === false ? (
+                  <Badge tone="warning">готового номера немає</Badge>
+                ) : null}
+              </td>
               <td className="nowrap">
                 {formatDate(stay.checkInDate)} – {formatDate(stay.checkOutDate)}
               </td>

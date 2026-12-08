@@ -13973,6 +13973,12 @@ export interface components {
             totalPrice: number;
             /** @description Рахунок; немає — ще не відкритий (його відкриває передоплата або заселення). */
             invoice: components["schemas"]["StayInvoiceResponse"] | null;
+            /**
+             * @description Лише в заїздах панелі (UC-21): чи чекає на гостя прибраний номер — закріплений за бронюванням або вільний
+             *     номер заброньованої категорії, якого не забирають заїзди вище в списку. В інших місцях — порожньо.
+             * @example true
+             */
+            hasReadyRoom: boolean | null;
         };
         /** @description Зміна облікового запису співробітника (UC-10): ПІБ, роль і готель замінюються всі разом. */
         UpdateStaffAccountRequest: {

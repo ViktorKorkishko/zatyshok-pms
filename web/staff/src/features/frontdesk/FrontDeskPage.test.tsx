@@ -21,6 +21,7 @@ const stay = (overrides: Partial<Stay>): Stay => ({
   guestsCount: 1,
   totalPrice: 5000,
   invoice: null,
+  hasReadyRoom: null,
   ...overrides,
 })
 
@@ -70,6 +71,27 @@ describe('FrontDeskPage', () => {
     expect(screen.getByRole('heading', { name: 'Заїзди · 1' })).toBeInTheDocument()
     expect(screen.getByRole('row', { name: /Коваленко Олена/ })).toBeInTheDocument()
     expect(screen.getAllByRole('row', { name: /Сидоренко Марія.*3 500,00 грн/ })).toHaveLength(2)
+  })
+
+  it('marks whether a clean room of the category waits for each arrival without a room', async () => {
+    signIn({ role: 'Receptionist' })
+    mockApi({
+      'GET /api/v1/front-desk/dashboard': dashboard({
+        arrivals: [
+          stay({ hasReadyRoom: true }),
+          stay({ bookingId: 'b-3', bookingNumber: 100010, guestName: 'Петренко Іван', hasReadyRoom: false }),
+          stay({ bookingId: 'b-4', bookingNumber: 100011, guestName: 'Бондар Ольга', roomId: 'r-105', roomNumber: '105', hasReadyRoom: true }),
+        ],
+      }),
+      'GET /api/v1/hotels': hotels,
+    })
+    renderApp('/front-desk')
+
+    expect(within(await screen.findByRole('row', { name: /Коваленко/ })).getByText('номер готовий')).toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: /Петренко/ })).getByText('готового номера немає')).toBeInTheDocument()
+    const assigned = screen.getByRole('row', { name: /Бондар/ })
+    expect(within(assigned).getByText('105')).toBeInTheDocument()
+    expect(within(assigned).queryByText('номер готовий')).not.toBeInTheDocument()
   })
 
   it('checks a guest in with the suggested room in two actions', async () => {
