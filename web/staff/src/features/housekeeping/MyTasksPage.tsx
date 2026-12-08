@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api, unwrap } from '../../api/client'
 import { useRefresh } from '../../api/invalidate'
 import type { HousekeepingTask } from '../../api/types'
-import { formatDateTime, formatTime, taskTypeNames, toIsoDate, todayIso } from '../../format'
+import { formatDateTime, formatTime, taskTitleNames, toIsoDate, todayIso } from '../../format'
 import { Badge, Empty, ErrorAlert, Loading, PageHeader } from '../../ui/controls'
 import { useToast } from '../../ui/toasts'
 import { ReportIssueDialog } from '../maintenance/IssueDialogs'
@@ -78,7 +78,7 @@ export function MyTasksPage() {
             <li key={task.id} className="task-card">
               <div className="task-card-head">
                 <span className="task-room">{task.roomNumber}</span>
-                <span>{taskTypeNames[task.type]} прибирання</span>
+                <span>{taskTitleNames[task.type]}</span>
                 {task.priority === 1 ? <Badge tone="danger">Терміново</Badge> : null}
                 {task.status === 'InProgress' ? <Badge tone="info">Виконується з {formatTime(task.startedAtUtc)}</Badge> : null}
                 {due(task) ? <span className="muted">{due(task)}</span> : null}
