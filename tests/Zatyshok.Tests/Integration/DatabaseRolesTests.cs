@@ -68,6 +68,7 @@ public class DatabaseRolesTests(DeployedDatabaseFixture database) : IClassFixtur
         // The views run with the owner's rights; SELECT on the view is enough.
         await ExecuteAsync(app, "SELECT count(*) FROM reporting.v_category_availability_daily");
         await ExecuteAsync(app, "SELECT count(*) FROM reporting.v_hotel_occupancy_daily");
+        await ExecuteAsync(app, "SELECT count(*) FROM reporting.v_hotel_inventory");
     }
 
     [Fact]

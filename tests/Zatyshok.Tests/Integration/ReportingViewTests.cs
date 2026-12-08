@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Zatyshok.Domain.Modules.Billing;
 using Zatyshok.Domain.Modules.Rooms;
@@ -6,7 +7,8 @@ namespace Zatyshok.Tests.Integration;
 
 /// <summary>
 /// The views of the "reporting" schema (12.8.3, listings 12.3 and 12.4), created by the migration
-/// ReportingViewsAndAuditGuard as SQL because the EF model does not describe them.
+/// ReportingViewsAndAuditGuard as SQL because the EF model does not describe them; ReportingStayRevenue takes the
+/// revenue from the stays only and adds the inventory of the hotels.
 /// </summary>
 [Trait("Category", "Integration")]
 public class ReportingViewTests(PostgresDatabaseFixture database) : IClassFixture<PostgresDatabaseFixture>
@@ -14,6 +16,7 @@ public class ReportingViewTests(PostgresDatabaseFixture database) : IClassFixtur
     [Theory]
     [InlineData("reporting.v_category_availability_daily")]
     [InlineData("reporting.v_hotel_occupancy_daily")]
+    [InlineData("reporting.v_hotel_inventory")]
     public async Task ViewCanBeQueried(string view)
     {
         await using var connection = await database.OpenConnectionAsync();
@@ -106,6 +109,102 @@ public class ReportingViewTests(PostgresDatabaseFixture database) : IClassFixtur
         Assert.False(await reader.ReadAsync());
     }
 
+    [Fact]
+    public async Task RevenueComesOnlyFromStaysAndIncludesTheDepartureDay()
+    {
+        await using var db = database.CreateDbContext();
+        var hotel = await TestData.CreateHotelAsync(db, roomCount: 2);
+        var room = hotel.Rooms[0];
+        var today = hotel.Today;
+
+        // A one-night stay with breakfast on the departure day, when the hotel has no occupied room.
+        var stay = TestData.NewBooking(hotel, today);
+        stay.Confirm(null, DateTime.UtcNow);
+        stay.CheckIn(room.Id, room.RoomCategoryId, today, null, DateTime.UtcNow);
+        room.Occupy(reservedForThisBooking: false);
+        var stayInvoice = new Invoice(stay.Id, null, TestData.Nights(today, 1), DateTime.UtcNow);
+        var service = new Service { Name = $"Сніданок {TestData.Unique()}", Price = 350m };
+        db.Services.Add(service);
+        stayInvoice.AddItem(service.Id, service.Name, stay.CheckOutDate, quantity: 1, service.Price, null, DateTime.UtcNow);
+
+        // A prepaid booking cancelled later: its invoice is not voided, but nobody stayed.
+        var cancelled = TestData.NewBooking(hotel, today.AddDays(5), nights: 2);
+        cancelled.Confirm(null, DateTime.UtcNow);
+        var cancelledInvoice = new Invoice(cancelled.Id, null, TestData.Nights(cancelled.CheckInDate, 2), DateTime.UtcNow);
+        cancelled.Cancel("Змінилися плани", byGuest: false, null, DateTime.UtcNow);
+
+        db.Bookings.AddRange(stay, cancelled);
+        db.Invoices.AddRange(stayInvoice, cancelledInvoice);
+        await db.SaveChangesAsync();
+
+        var rows = await ReadOccupancyAsync(hotel.Hotel.Id);
+
+        Assert.Equal(
+            [
+                new OccupancyRow(today, 2, 1, 50.00m, TestData.Price, 0m),
+                new OccupancyRow(today.AddDays(1), 2, 0, 0.00m, 0m, 350m),
+            ],
+            rows);
+    }
+
+    [Fact]
+    public async Task InventoryCountsTheActiveRoomsOfEveryHotel()
+    {
+        await using var db = database.CreateDbContext();
+        var hotel = await TestData.CreateHotelAsync(db, roomCount: 3);
+        hotel.Rooms[0].MarkOutOfOrder();
+        var retired = await db.Rooms.SingleAsync(r => r.Id == hotel.Rooms[2].Id);
+        retired.Deactivate();
+        var empty = TestData.NewHotel();
+        db.Hotels.Add(empty);
+        await db.SaveChangesAsync();
+
+        await using var connection = await database.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT hotel_id, hotel_name, rooms_in_inventory FROM reporting.v_hotel_inventory WHERE hotel_id IN (@a, @b) ORDER BY rooms_in_inventory DESC",
+            connection);
+        command.Parameters.AddWithValue("a", hotel.Hotel.Id);
+        command.Parameters.AddWithValue("b", empty.Id);
+        var rows = new List<(Guid, string, long)>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            rows.Add((reader.GetGuid(0), reader.GetString(1), reader.GetInt64(2)));
+        }
+
+        // The room out of order still counts (FR-35); the deactivated one does not.
+        Assert.Equal([(hotel.Hotel.Id, hotel.Hotel.Name, 2L), (empty.Id, empty.Name, 0L)], rows);
+    }
+
+    private async Task<List<OccupancyRow>> ReadOccupancyAsync(Guid hotelId)
+    {
+        await using var connection = await database.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT night, rooms_in_inventory, rooms_occupied, occupancy_pct, room_revenue, service_revenue
+            FROM reporting.v_hotel_occupancy_daily
+            WHERE hotel_id = @hotelId
+            ORDER BY night
+            """,
+            connection);
+        command.Parameters.AddWithValue("hotelId", hotelId);
+
+        var rows = new List<OccupancyRow>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            rows.Add(new OccupancyRow(
+                reader.GetFieldValue<DateOnly>(0),
+                reader.GetInt64(1),
+                reader.GetInt64(2),
+                reader.GetDecimal(3),
+                reader.GetDecimal(4),
+                reader.GetDecimal(5)));
+        }
+
+        return rows;
+    }
+
     private async Task<List<AvailabilityRow>> ReadAvailabilityAsync(Guid hotelId)
     {
         await using var connection = await database.OpenConnectionAsync();
@@ -132,6 +231,8 @@ public class ReportingViewTests(PostgresDatabaseFixture database) : IClassFixtur
 
         return rows;
     }
+
+    private sealed record OccupancyRow(DateOnly Night, long RoomsInInventory, long RoomsOccupied, decimal OccupancyPct, decimal RoomRevenue, decimal ServiceRevenue);
 
     private sealed record AvailabilityRow(Guid CategoryId, DateOnly Night, long RoomsTotal, long RoomsBooked, long RoomsFree);
 }
