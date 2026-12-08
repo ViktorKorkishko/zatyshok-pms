@@ -17,6 +17,11 @@ describe('menu by role', () => {
     expect(menuFor('Housekeeper').map((item) => item.to)).toEqual(['/my-tasks', '/rooms', '/maintenance'])
   })
 
+  it('starts the administrator with the users, as UC-02 asks', () => {
+    expect(homeFor('Administrator')).toBe('/staff')
+    expect(menuFor('Administrator').map((item) => item.to)).toEqual(['/staff', '/rooms', '/audit'])
+  })
+
   it('gives the network executive the reports only', () => {
     expect(homeFor('Executive')).toBe('/reports')
     expect(menuFor('Executive')).toHaveLength(1)
