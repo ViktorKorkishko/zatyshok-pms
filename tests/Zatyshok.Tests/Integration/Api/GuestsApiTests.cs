@@ -179,7 +179,7 @@ public class GuestsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         // The agent may not search by a document or set one; a change by the agent keeps the document (NFR-09).
         var search = await Problem.ReadAsync(await agent.GetAsync($"{Url}?documentNumber=КВ123456"), HttpStatusCode.Forbidden);
-        Assert.Equal("Документні дані гостя доступні лише оператору рецепції і менеджеру готелю (NFR-09).", search.Detail);
+        Assert.Equal("Документні дані гостя доступні лише оператору рецепції і менеджеру готелю.", search.Detail);
         await Problem.ReadAsync(
             await agent.PutJsonAsync($"{Url}/{guest.Id}", new { lastName = guest.LastName, firstName = "Олег", phone = "+380671112233", documentType = "IdCard", documentNumber = "001" }),
             HttpStatusCode.Forbidden);

@@ -128,5 +128,5 @@ public class GuestsController(GuestService guests) : ControllerBase
     private ObjectResult DocumentsForbidden() => ProblemDetailsSetup.Result(
         HttpContext,
         StatusCodes.Status403Forbidden,
-        "Документні дані гостя доступні лише оператору рецепції і менеджеру готелю (NFR-09).");
+        "Документні дані гостя доступні лише оператору рецепції і менеджеру готелю.");
 }

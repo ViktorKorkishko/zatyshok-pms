@@ -246,7 +246,7 @@ public class RoomsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         var problem = await Problem.ReadAsync(await api.Client.PostAsync($"{Url}/{room.Id}/deactivate", null), HttpStatusCode.Conflict);
 
-        Assert.Equal("Зайнятий номер не можна деактивувати (UC-08 А2).", problem.Detail);
+        Assert.Equal("Зайнятий номер не можна деактивувати: спершу виселіть гостя.", problem.Detail);
     }
 
     [Fact]
