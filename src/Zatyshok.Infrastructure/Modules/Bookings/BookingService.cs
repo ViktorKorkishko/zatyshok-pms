@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Bookings;
 using Zatyshok.Domain.Modules.Guests.Contracts;
+using Zatyshok.Domain.Modules.Notifications.Contracts;
 using Zatyshok.Domain.Modules.Rooms.Contracts;
 using Zatyshok.Infrastructure.Common;
 using Zatyshok.Infrastructure.Persistence;
@@ -43,7 +44,7 @@ public record BookingFilter(
 
 /// <summary>
 /// A booking with the names that other modules own (hotel, category, guest, corporate client), read through their
-/// contracts, for the list and the card (FR-18). The card also has the history (FR-17).
+/// contracts, for the list and the card (FR-18). The card also has the history (FR-17) and the letters to the guest.
 /// </summary>
 public record BookingView(
     Booking Booking,
@@ -52,7 +53,15 @@ public record BookingView(
     string GuestName,
     string? GuestPhone,
     string? GuestEmail,
-    string? CorporateClientName);
+    string? CorporateClientName)
+{
+    /// <summary>The letters about the booking with their delivery (UC-20, UC-22 A1); only in the card.</summary>
+    public IReadOnlyList<BookingLetter> Letters { get; init; } = [];
+}
+
+/// <summary>A letter to the guest about the booking and how its delivery went (UC-22 A1).</summary>
+/// <param name="Status">Pending, Sent or Failed.</param>
+public record BookingLetter(string Type, string Status, int AttemptCount, DateTime CreatedAtUtc, DateTime? SentAtUtc);
 
 /// <summary>
 /// Bookings of the staff (FR-12 – FR-18, UC-05 – UC-07). Every operation that may take a room counts the rooms
@@ -74,6 +83,7 @@ public class BookingService(
     IRoomCatalog catalog,
     IRoomInventory inventory,
     IGuestDirectory guests,
+    ILetterLog letterLog,
     TimeProvider time,
     ICurrentUser currentUser,
     ILogger<BookingService> logger)
@@ -373,7 +383,11 @@ public class BookingService(
             .SingleOrDefaultAsync(b => b.Id == id, cancellationToken)
             ?? throw NotFound();
 
-        return (await ToViewsAsync([booking], cancellationToken)).Single();
+        var letters = await letterLog.GetBookingLettersAsync(booking.Id, cancellationToken);
+        return (await ToViewsAsync([booking], cancellationToken)).Single() with
+        {
+            Letters = letters.Select(l => new BookingLetter(l.Type, l.Status, l.AttemptCount, l.CreatedAtUtc, l.SentAtUtc)).ToList(),
+        };
     }
 
     /// <summary>

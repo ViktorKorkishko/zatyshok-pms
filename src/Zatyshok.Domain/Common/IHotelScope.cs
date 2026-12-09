@@ -12,6 +12,21 @@ public interface IHotelScope
     Guid? HotelId { get; }
 }
 
+/// <summary>
+/// The whole network: the scope of a process without a signed-in user, such as the Worker, whose jobs work for all
+/// hotels. The API registers the scope of the user of each request instead.
+/// </summary>
+public sealed class NetworkScope : IHotelScope
+{
+    public static readonly NetworkScope Instance = new();
+
+    private NetworkScope()
+    {
+    }
+
+    public Guid? HotelId => null;
+}
+
 /// <summary>Checks of a <see cref="IHotelScope"/> shared by the modules.</summary>
 public static class HotelScopeExtensions
 {

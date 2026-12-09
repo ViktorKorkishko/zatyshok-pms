@@ -13,8 +13,10 @@ using Zatyshok.Infrastructure.Modules.Guests;
 using Zatyshok.Infrastructure.Modules.Housekeeping;
 using Zatyshok.Infrastructure.Modules.Identity;
 using Zatyshok.Infrastructure.Modules.Notifications;
+using Zatyshok.Infrastructure.Modules.Reporting;
 using Zatyshok.Infrastructure.Modules.Rooms;
 using Zatyshok.Infrastructure.Persistence;
+using Zatyshok.Infrastructure.Scheduling;
 
 namespace Zatyshok.Infrastructure;
 
@@ -33,11 +35,18 @@ public static class DependencyInjection
         // The API tests replace it to fix "today".
         services.AddSingleton(TimeProvider.System);
 
-        // Outside a request (the Worker) nobody is signed in; the API registers the user of the request instead.
+        // Outside a request (the Worker) nobody is signed in and the whole network is in scope; the API registers the
+        // user and the hotel scope of the request instead. Without them the host of the Worker, which checks every
+        // registration in Development, does not start.
         services.TryAddScoped<ICurrentUser>(_ => SystemUser.Instance);
+        services.TryAddScoped<IHotelScope>(_ => NetworkScope.Instance);
 
         // The hotels of the records of a request, for the audit entries of records that do not keep their hotel.
         services.AddScoped<KnownHotels>();
+
+        // The scheduled jobs of the Worker; each module registers its own (AddScheduledJob).
+        services.AddOptions<ScheduledJobSettings>().BindConfiguration(ScheduledJobSettings.Section);
+        services.AddSingleton<ScheduledJobRunner>();
 
         // Application services of the modules (9.4.1); each module registers its own.
         services.AddAuditModule();
@@ -49,6 +58,7 @@ public static class DependencyInjection
         services.AddHousekeepingModule();
         services.AddBillingModule();
         services.AddFrontDeskModule();
+        services.AddReportingModule();
         return services;
     }
 

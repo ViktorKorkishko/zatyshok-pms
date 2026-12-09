@@ -125,6 +125,36 @@ public class BookingLettersTests(ApiFixture api) : IClassFixture<ApiFixture>
             letter.Body);
     }
 
+    [Fact]
+    public async Task BookingCardShowsTheDeliveryOfItsLetters()
+    {
+        var (hotel, guest) = await CreateHotelWithGuestAsync();
+        var booking = await CreateAsync(hotel, guest, hotel.Today.AddDays(7), confirmedByGuest: true);
+        await (await api.Client.PostJsonAsync($"{Url}/{booking.Id}/cancel", new { reason = "Змінилися плани" })).ReadAsync<BookingResponse>();
+
+        var queued = await (await api.Client.GetAsync($"{Url}/{booking.Id}")).ReadAsync<BookingResponse>();
+        Assert.Equal(
+            [(LetterTypes.BookingConfirmed, "Pending", 0), (LetterTypes.BookingCancelled, "Pending", 0)],
+            queued.Letters.Select(l => (l.Type, l.Status, l.AttemptCount)));
+
+        // UC-22 A1: the Worker sent the first letter and gave up on the second one.
+        var sentAt = DateTime.UtcNow;
+        await using (var db = api.CreateDbContext())
+        {
+            var letters = await db.OutboxMessages.Where(m => m.RelatedEntityId == booking.Id).OrderBy(m => m.CreatedAtUtc).ToListAsync();
+            letters[0].MarkSent(sentAt);
+            letters[1].MarkAttemptFailed("550 mailbox unavailable", sentAt, maxAttempts: 1);
+            await db.SaveChangesAsync();
+        }
+
+        var card = await (await api.Client.GetAsync($"{Url}/{booking.Id}")).ReadAsync<BookingResponse>();
+        Assert.Equal(
+            [(LetterTypes.BookingConfirmed, "Sent", 1), (LetterTypes.BookingCancelled, "Failed", 1)],
+            card.Letters.Select(l => (l.Type, l.Status, l.AttemptCount)));
+        Assert.NotNull(card.Letters[0].SentAtUtc);
+        Assert.Null(card.Letters[1].SentAtUtc);
+    }
+
     [Theory]
     [InlineData("0", "0,00")]
     [InlineData("950.5", "950,50")]
