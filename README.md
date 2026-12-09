@@ -18,6 +18,8 @@
 | `src/Zatyshok.Worker` | Фоновий обробник: надсилання листів з черги Outbox і регламентні завдання (неявки, непідтверджені облікові записи, строки зберігання) |
 | `tests/Zatyshok.Tests` | xUnit-тести: модульні, інтеграційні (PostgreSQL) і архітектурні |
 | `deploy/sql` | SQL-скрипти для розгортання (ролі й права БД) |
+| `Dockerfile`, `deploy/` | Образи API, Worker і міграцій, `deploy/compose.yaml` для запуску всієї системи в контейнерах, smoke-тест (див. «Запуск у контейнерах») |
+| `.github/workflows` | Конвеєр CI/CD на GitHub Actions (див. «CI/CD») |
 | `web/staff` | Робоче місце персоналу: React 19 + TypeScript (Vite), див. [web/staff/README.md](web/staff/README.md) |
 | `web/guest` | Заготовка порталу гостя: інтерфейсу ще немає, дії гостя доступні через API |
 
@@ -27,6 +29,8 @@
 - Node.js 22 (для робочого місця персоналу `web/staff`)
 - Docker Desktop (PostgreSQL 16 і поштова заглушка smtp4dev запускаються в контейнерах;
   інтеграційні тести теж запускають PostgreSQL у контейнері, див. «Тести»)
+
+Щоб лише запустити готову систему, без розроблення, досить Docker Desktop: див. «Запуск у контейнерах».
 
 ## Запуск з нуля
 
@@ -66,7 +70,7 @@ npm run dev
 - Swagger: <http://localhost:5084/swagger>
 - Перевірка стану (включно з БД): <http://localhost:5084/health> → `Healthy`
 - Пошта розробника (smtp4dev): <http://localhost:8025> — листи, які надіслав Worker
-- Робоче місце персоналу: <http://localhost:5173> — вхід під будь-яким демо-користувачем персоналу
+- Робоче місце персоналу: <http://localhost:5174> — вхід під будь-яким демо-користувачем персоналу
   (див. «Демо-дані»); кожна роль бачить лише свої розділи
 
 ### Демо-дані
@@ -127,6 +131,74 @@ RR/CC — індекс номера/категорії від 00), послуг�
 БД, засіяну попередніми версіями, варто перестворити (див. «Корисні команди»): seed не чіпає наявних
 рядків, тож у БД першої версії (`InitialRooms`) залишаться старі id номерів і тарифів, а в користувачів,
 засіяних до появи входу, у `PasswordHash` записано заглушку замість хешу, і увійти під ними неможливо.
+
+## Запуск у контейнерах
+
+Уся система — PostgreSQL, API, Worker і робоче місце персоналу за nginx — запускається з образів
+однією командою (`deploy/compose.yaml`). Так розгортається тестове середовище (п. 10.5 звіту 2) і
+версія, яку передають замовнику на приймання. Для цього потрібен лише Docker Desktop: .NET SDK і
+Node.js збирають образи всередині Docker.
+
+```bash
+# 1. Секрети: скопіювати приклад і задати свої паролі та ключ підпису (щонайменше 32 символи)
+cp deploy/.env.example deploy/.env
+
+# 2. Зібрати образи з коду і запустити; команда чекає, доки всі сервіси стануть здоровими
+docker compose -f deploy/compose.yaml up --build --wait
+
+# 3. Перевірити (у Windows — з Git Bash)
+sh deploy/smoke-test.sh
+```
+
+У Windows PowerShell перший крок — `Copy-Item deploy/.env.example deploy/.env`.
+
+Після запуску:
+
+- Робоче місце персоналу: <http://localhost:8080> — демо-користувачі ті самі, що й у розробленні
+  (див. «Демо-дані»)
+- Swagger: <http://localhost:8080/swagger> — дії гостя, для яких ще немає порталу (реєстрація, свої
+  бронювання, їх зміна і скасування), див. «Перевірити портал гостя…»
+- Перевірка стану: <http://localhost:8080/health> → `Healthy`
+- Листи (smtp4dev): <http://localhost:8081> — у тестовому середовищі жоден лист не йде назовні
+
+| Сервіс | Образ | Що робить |
+|---|---|---|
+| `postgres` | `postgres:16` | БД; порт назовні не відкрито |
+| `migrate` | `zatyshok-migrate` | Разовий контейнер: створює роль `zatyshok_owner` і БД, застосовує ідемпотентний SQL-скрипт міграцій від імені власника, видає права `zatyshok_app` (`deploy/sql/roles-and-grants.sql`) і завершується |
+| `api` | `zatyshok-api` | API на порту 8080 усередині мережі Docker, працює під `zatyshok_app`; демо-дані в порожній БД |
+| `worker` | `zatyshok-worker` | Листи з черги й регламентні завдання |
+| `web` | `zatyshok-web` | nginx 1.30: робоче місце персоналу, `/api`, `/swagger` і `/health` передає API |
+| `smtp4dev` | `rnwood/smtp4dev:v3` | Поштова скринька тестового середовища |
+
+Зупинити — `docker compose -f deploy/compose.yaml down`; дані БД лишаються в томі `zatyshok_pgdata`.
+`down -v` видаляє і їх, тоді наступний запуск створить БД з демо-даними заново. Повторний `up`
+повторює міграції без шкоди: скрипт застосовує лише відсутні.
+
+Без `--build` образи беруться з GitHub Container Registry, куди їх публікує конвеєр (див. «CI/CD»):
+
+```bash
+TAG=1.0.0 docker compose -f deploy/compose.yaml pull
+TAG=1.0.0 docker compose -f deploy/compose.yaml up --no-build --wait
+```
+
+Налаштування — у `deploy/.env` (необов'язкові змінні перелічено в `deploy/.env.example`: порти,
+`PUBLIC_URL` для посилань у листах, `DEMO_DATA`, `REGISTRY`, `TAG`). API в контейнері відрізняється
+від `dotnet run` такими параметрами (задані в `deploy/compose.yaml`):
+
+| Параметр | Значення в compose | Навіщо |
+|---|---|---|
+| `ReverseProxy:KnownNetworks` | мережі Docker | `X-Forwarded-For` і `X-Forwarded-Proto` приймаються лише від nginx; HTTPS тоді забезпечує nginx, а не API |
+| `Swagger:Enabled` | `true` | Swagger поза Development: дії гостя поки що доступні лише через API |
+| `DemoData:Seed` | `true` (`DEMO_DATA`) | Демо-дані в порожній БД поза Development |
+| `ClientLinks:StaffWorkplace` | `PUBLIC_URL` | Куди ведуть посилання з листів персоналу |
+| `Jwt:SigningKey`, `DB_PASSWORD` | з `deploy/.env` | Секрети не потрапляють у репозиторій |
+
+nginx додає заголовки безпеки (зокрема Content-Security-Policy для робочого місця), кешує на рік
+файли збірки з хешем у назві, а `index.html` не кешує, тож нова версія підхоплюється одразу. Журнал
+nginx не містить рядка запиту після `?` (там може бути прізвище гостя чи токен з листа) і останнього
+октету IPv4-адреси клієнта, а `X-Correlation-Id` з журналу nginx збігається з тим, що в журналі API.
+У робочому середовищі (п. 10.6 звіту 2) перед nginx додаються TLS і сертифікат Let's Encrypt, API
+працює на окремих ВМ, а PostgreSQL — системною службою; цих серверів поки немає.
 
 ## API: вхід, облікові записи, номерний фонд, тарифи, доступність, гості, бронювання, рецепція, рахунки, прибирання, аудит і звіти
 
@@ -629,6 +701,23 @@ psql -h <host> -U postgres -d zatyshok -v ON_ERROR_STOP=1 -f deploy/sql/roles-an
 Після відкату міграцій і повторного застосування скрипт треба запустити знову: разом зі
 схемами зникають і права, тож створені заново таблиці будуть недоступні для `zatyshok_app`.
 
+У контейнерах ці кроки виконує образ `zatyshok-migrate` (скрипт `deploy/migrate/migrate.sh`) за кожного
+запуску, див. «Запуск у контейнерах».
+
+## CI/CD
+
+Конвеєр `.github/workflows/ci.yml` (рисунок 10.4 звіту 2) запускається для кожного pull request, для
+`main` і для тегів `v*`:
+
+| Завдання | Що перевіряє |
+|---|---|
+| Server side | `dotnet build`, усі тести (PostgreSQL 16 через Testcontainers), пакети NuGet з відомими вразливостями (`dotnet list package --vulnerable`), SQL-скрипт міграцій як артефакт запуску |
+| Staff workplace | `npm ci`, ESLint, Vitest, збірка, `npm audit` |
+| Smoke test in docker compose | Збирає образи, запускає всю систему з `deploy/compose.yaml` з одноразовими паролями і проганяє `deploy/smoke-test.sh` |
+| Image … | Лише для `main` і тегів: публікує чотири образи в `ghcr.io/<власник>/zatyshok-*` з тегом короткого SHA коміту, `latest` для `main` і `1.2.3` для тегу `v1.2.3` |
+
+Розгортання на сервери test і prod до конвеєра не входить, бо цих серверів поки немає.
+
 ## Корисні команди
 
 ```bash
@@ -650,4 +739,5 @@ dotnet ef database update --project src/Zatyshok.Infrastructure --startup-projec
 
 - Гілки `feature/<назва>`, злиття в `main` через pull request.
 - Коміти — короткі описові повідомлення англійською без префіксів (`add Tests project`, `update README`).
-- Перед комітом: `dotnet build` без помилок, `dotnet test` зелений.
+- Перед комітом: `dotnet build` без помилок, `dotnet test` зелений; у `web/staff` — `npm run lint` і
+  `npm test`. Те саме перевіряє конвеєр CI для кожного pull request.

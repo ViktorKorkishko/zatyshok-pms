@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using FluentValidation;
 using Zatyshok.Api.Common.Authorization;
 using Zatyshok.Api.Common.Errors;
+using Zatyshok.Api.Common.Hosting;
 using Zatyshok.Api.Common.Logging;
 using Zatyshok.Api.Common.Swagger;
 using Zatyshok.Api.Common.Validation;
@@ -64,9 +65,18 @@ builder.Services.AddZatyshokAuthentication(builder.Configuration);
 // GET /health returns Healthy only when the database answers (NFR-19).
 builder.Services.AddHealthChecks().AddDbContextCheck<ZatyshokDbContext>("database");
 
+// Behind nginx: the scheme and the client's address come from the proxies of ReverseProxy:KnownNetworks.
+builder.Services.AddReverseProxySupport(builder.Configuration);
+
 var app = builder.Build();
 
-// First, so that the correlation id is in every log record, the error handler's included.
+var behindReverseProxy = HostingSetup.IsBehindReverseProxy(app.Configuration);
+if (behindReverseProxy)
+{
+    app.UseForwardedHeaders();
+}
+
+// First after the proxy headers, so that the correlation id is in every log record, the error handler's included.
 app.UseMiddleware<CorrelationIdMiddleware>();
 
 // An unexpected exception gives 500 with a ProblemDetails body and no internal details; an empty
@@ -74,19 +84,27 @@ app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-if (app.Environment.IsDevelopment())
+// Development has both; the test environment turns them on in its configuration (deploy/compose.yaml).
+if (HostingSetup.IsSwaggerEnabled(app.Configuration, app.Environment))
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+}
 
-    // The database itself is created by `dotnet ef database update` (see README);
-    // here we only fill an empty database with demo data.
+if (HostingSetup.SeedsDemoData(app.Configuration, app.Environment))
+{
+    // The database itself is created by the migrations (`dotnet ef database update` or the migrate
+    // container, see README); here we only fill an empty database with demo data.
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<ZatyshokDbContext>();
     await DevelopmentDataSeeder.SeedAsync(db, app.Logger);
 }
 
-app.UseHttpsRedirection();
+// Behind the proxy HTTPS is nginx's job (it redirects port 80 and terminates TLS).
+if (!behindReverseProxy)
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseAuthentication();
 app.UseAuthorization();
