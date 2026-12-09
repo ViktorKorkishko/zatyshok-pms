@@ -159,6 +159,18 @@ public class UserTests
     }
 
     [Fact]
+    public void TemporaryPasswordOfTheAdministratorLiftsTheLockout()
+    {
+        var user = LockedOutUser();
+
+        user.SetTemporaryPassword("new-hash", "Тимчасовий-1", isNewAccount: false, Now.AddMinutes(1));
+
+        Assert.Equal((0, (DateTime?)null), (user.FailedLoginCount, user.LockoutEndUtc));
+        Assert.False(user.IsLockedOut(Now.AddMinutes(1)));
+        user.RegisterSuccessfulLogin(Now.AddMinutes(2));
+    }
+
+    [Fact]
     public void OnlyAnUnconfirmedAccountAnnouncesARegistration()
     {
         var guest = UserIn(UserStatus.PendingConfirmation);

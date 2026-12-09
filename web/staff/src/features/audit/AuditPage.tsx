@@ -8,6 +8,7 @@ import { useUser } from '../../auth/session'
 import { addDays, auditActionNames, formatDateTime, plural, todayIso } from '../../format'
 import { Badge, Empty, ErrorAlert, Field, Loading, PageHeader, Pager, type Tone } from '../../ui/controls'
 import { HotelSelect } from '../../ui/HotelSelect'
+import { auditFieldName, auditValue } from './auditFields'
 
 const entityTypeNames: Record<string, string> = {
   Booking: 'Бронювання',
@@ -30,23 +31,8 @@ const actionTones: Record<AuditAction, Tone> = {
   PasswordChange: 'neutral',
 }
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-function show(value: unknown): string {
-  if (value === null || value === undefined) {
-    return '—'
-  }
-
-  if (typeof value === 'string') {
-    // Ids are long and say little to a person: the start is enough to tell them apart.
-    return uuid.test(value) ? `${value.slice(0, 8)}…` : value
-  }
-
-  return typeof value === 'object' ? JSON.stringify(value) : String(value)
-}
-
 /** Changed fields as «Поле: старе → нове»; a created entity has no old values. Personal data comes masked. */
-function Changes({ changes }: { changes: unknown }) {
+function Changes({ entityType, changes }: { entityType: string; changes: unknown }) {
   if (!changes || typeof changes !== 'object') {
     return <span className="muted">—</span>
   }
@@ -55,8 +41,9 @@ function Changes({ changes }: { changes: unknown }) {
     const [before, after] = Array.isArray(value) && value.length === 2 ? value : [undefined, value]
     return (
       <li key={field}>
-        <span className="muted">{field}:</span> {before === null || before === undefined ? '' : `${show(before)} → `}
-        {show(after)}
+        <span className="muted">{auditFieldName(entityType, field)}:</span>{' '}
+        {before === null || before === undefined ? '' : `${auditValue(entityType, field, before)} → `}
+        {auditValue(entityType, field, after)}
       </li>
     )
   })
@@ -241,7 +228,7 @@ export function AuditPage() {
                       )}
                     </td>
                     <td>
-                      <Changes changes={entry.changes} />
+                      <Changes entityType={entry.entityType} changes={entry.changes} />
                     </td>
                   </tr>
                 ))}

@@ -89,8 +89,9 @@ a {
   color: var(--success);
 }
 
+/* Wide enough for the hint of the front desk search at 1280 px, with room for wider system fonts. */
 input.search {
-  width: 320px;
+  width: 360px;
 }
 
 .num {

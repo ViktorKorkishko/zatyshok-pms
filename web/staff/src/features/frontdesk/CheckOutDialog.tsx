@@ -5,7 +5,7 @@ import { useRefresh } from '../../api/invalidate'
 import type { Stay } from '../../api/types'
 import { allows } from '../../auth/roles'
 import { useUser } from '../../auth/session'
-import { formatDate, formatMoney } from '../../format'
+import { addDays, formatDate, formatMoney } from '../../format'
 import { ErrorAlert, Loading, Notice } from '../../ui/controls'
 import { Dialog } from '../../ui/Dialog'
 import { useToast } from '../../ui/toasts'
@@ -52,7 +52,10 @@ export function CheckOutDialog({ stay, today, onClose }: CheckOutDialogProps) {
 
   const invoice = current.data.invoice
   const balance = invoice?.balance ?? 0
-  const leavesEarly = today > stay.checkInDate && today < stay.checkOutDate
+  // As the API counts it: the night that begins today is not used, but a guest who leaves on the arrival day pays the
+  // first one.
+  const lastCheckOut = today > stay.checkInDate ? today : addDays(stay.checkInDate, 1)
+  const leavesEarly = lastCheckOut < stay.checkOutDate
   const mayConfirmDebt = allows(user.role, 'confirmDebt')
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -89,7 +92,8 @@ export function CheckOutDialog({ stay, today, onClose }: CheckOutDialogProps) {
         {leavesEarly ? (
           <>
             <Notice>
-              Достроковий виїзд: дата виїзду стане сьогоднішньою, рахунок перерахується за прожиті ночі.
+              Достроковий виїзд: дата виїзду стане {formatDate(lastCheckOut)}, рахунок перерахується за прожиті ночі
+              {lastCheckOut === today ? '' : ' (у день заїзду — за першу ніч)'}.
             </Notice>
             <label className="check">
               <input type="checkbox" name="keepUnusedNights" />

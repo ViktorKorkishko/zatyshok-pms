@@ -34,6 +34,14 @@ server {
     root /usr/share/nginx/html;
     client_max_body_size 1m;
 
+    # The address of the API is looked up again every 10 seconds, not once at the start: a recreated API container
+    # gets a new address, and the old one would answer 502 until nginx restarts. The resolvers are those of the
+    # container (NGINX_ENTRYPOINT_LOCAL_RESOLVERS in the Dockerfile); proxy_pass takes the address from a variable
+    # so that the lookup happens at request time.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+    resolver_timeout 3s;
+    set $api ${ZATYSHOK_API_URL};
+
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml;
     gzip_min_length 1024;
@@ -48,18 +56,18 @@ server {
     }
 
     location /api/ {
-        proxy_pass ${ZATYSHOK_API_URL};
+        proxy_pass $api;
         include /etc/nginx/zatyshok/proxy.conf;
     }
 
     location = /health {
-        proxy_pass ${ZATYSHOK_API_URL};
+        proxy_pass $api;
         include /etc/nginx/zatyshok/proxy.conf;
     }
 
     # Swagger UI answers only where the API turns it on (Development, Swagger:Enabled); otherwise 404 of the API.
     location /swagger {
-        proxy_pass ${ZATYSHOK_API_URL};
+        proxy_pass $api;
         include /etc/nginx/zatyshok/proxy.conf;
     }
 

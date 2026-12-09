@@ -121,6 +121,13 @@ export const taskTypeNames: Record<HousekeepingTaskType, string> = {
   Deep: 'Генеральне',
 }
 
+/** The task as a housekeeper reads it on a card or in a question: «Прибирання після виїзду». */
+export const taskTitleNames: Record<HousekeepingTaskType, string> = {
+  AfterDeparture: 'Прибирання після виїзду',
+  Routine: 'Поточне прибирання',
+  Deep: 'Генеральне прибирання',
+}
+
 export const priorityNames: Record<number, string> = { 1: 'Високий', 2: 'Звичайний', 3: 'Низький' }
 
 export const invoiceStatusNames: Record<InvoiceStatus, string> = {

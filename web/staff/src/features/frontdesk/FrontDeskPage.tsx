@@ -120,7 +120,7 @@ export function FrontDeskPage() {
           className="search"
           data-search
           aria-label="Пошук гостя"
-          placeholder="Прізвище, № бронювання або номер  ( / )"
+          placeholder="Прізвище, № бронювання або номер (/)"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />

@@ -110,7 +110,8 @@ describe('AuditPage', () => {
     renderApp('/audit')
 
     const row = await screen.findByRole('row', { name: /Кравчук Наталія Василівна.*Зміна статусу.*Номер 33333333…/ })
-    expect(within(row).getByText('OutOfOrder → Dirty', { exact: false })).toBeInTheDocument()
+    expect(within(row).getByText('Стан:')).toBeInTheDocument()
+    expect(within(row).getByText('На ремонті → Потребує прибирання', { exact: false })).toBeInTheDocument()
     expect(screen.getByRole('row', { name: /невідомий.*Невдалий вхід/ })).toBeInTheDocument()
     // The manager has no choice of hotel: the API gives the own hotel.
     expect(screen.queryByLabelText('Готель')).not.toBeInTheDocument()

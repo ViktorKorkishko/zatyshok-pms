@@ -5,7 +5,7 @@ import { fieldError } from '../../api/errors'
 import { useRefresh } from '../../api/invalidate'
 import { useHotelRooms, useHousekeepers } from '../../api/lookups'
 import type { HousekeepingTask, HousekeepingTaskType } from '../../api/types'
-import { priorityNames, roomStatusNames, taskTypeNames } from '../../format'
+import { priorityNames, roomStatusNames, taskTitleNames, taskTypeNames } from '../../format'
 import { ErrorAlert, Field, Loading } from '../../ui/controls'
 import { Dialog } from '../../ui/Dialog'
 import { useToast } from '../../ui/toasts'
@@ -197,7 +197,7 @@ export function CancelTaskDialog({ task, onClose }: { task: HousekeepingTask; on
       <div className="form-stack">
         <ErrorAlert error={cancel.error} />
         <p>
-          {taskTypeNames[task.type]} прибирання
+          {taskTitleNames[task.type]}
           {task.assigneeName ? `, виконавиця ${task.assigneeName}` : ''}. Стан номера не зміниться.
         </p>
         <div className="form-actions">

@@ -82,6 +82,7 @@ describe('MyTasksPage', () => {
 
     const card = await screen.findByRole('listitem')
     expect(within(card).getByText('201')).toBeInTheDocument()
+    expect(within(card).getByText('Прибирання після виїзду')).toBeInTheDocument()
     await userEvent.click(within(card).getByRole('button', { name: 'Почати' }))
     await userEvent.click(await within(card).findByRole('button', { name: 'Несправність' }))
     const dialog = screen.getByRole('dialog', { name: 'Несправність у номері 201' })

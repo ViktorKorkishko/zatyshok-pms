@@ -4,6 +4,7 @@ using Zatyshok.Api.Modules.Billing;
 using Zatyshok.Api.Modules.Bookings;
 using Zatyshok.Api.Modules.FrontDesk;
 using Zatyshok.Api.Modules.Housekeeping;
+using Zatyshok.Api.Modules.Reporting;
 using Zatyshok.Api.Modules.Rooms;
 using Zatyshok.Domain.Modules.Billing;
 using Zatyshok.Domain.Modules.Bookings;
@@ -211,6 +212,39 @@ public class FrontDeskApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal((2500m, 7500m, -5000m), (stay.Invoice!.Total, stay.Invoice.Paid, stay.Invoice.Balance));
         Assert.Equal([today.AddDays(-1)], refunded.Items.Select(i => i.ServiceDate));
         Assert.Equal((InvoiceStatus.Paid, 0m), (refunded.Status, refunded.Balance));
+    }
+
+    [Fact]
+    public async Task DepartureOnTheArrivalDayLeavesTheFirstNightOnly()
+    {
+        // UC-13 A1 on the arrival day: the first night is paid, the others leave the invoice, the booking and the
+        // occupancy, so the report and the availability agree.
+        var hotel = await CreateHotelAsync();
+        var today = hotel.Today;
+        var booking = await SaveConfirmedAsync(hotel, today, nights: 3);
+        await PayAsync(booking.Id, 7500m);
+        await CheckInAsync(booking.Id, hotel.Rooms[0].Id);
+
+        var stay = await (await api.Client.PostJsonAsync($"{Url}/bookings/{booking.Id}/check-out", new { })).ReadAsync<StayResponse>();
+        var report = await (await api.Client.GetAsync($"/api/v1/reports/occupancy?hotelId={hotel.Hotel.Id}&from={today:yyyy-MM-dd}&to={today.AddDays(2):yyyy-MM-dd}"))
+            .ReadAsync<OccupancyReportResponse>();
+
+        Assert.Equal(("Completed", today.AddDays(1), 2500m), (stay.Status, stay.CheckOutDate, stay.TotalPrice));
+        Assert.Equal((2500m, 7500m, -5000m), (stay.Invoice!.Total, stay.Invoice.Paid, stay.Invoice.Balance));
+        Assert.Equal([1, 0, 0], report.Periods.Select(p => p.Figures.OccupiedRoomNights));
+    }
+
+    [Fact]
+    public async Task OneNightStayLeftOnTheArrivalDayKeepsItsNight()
+    {
+        var hotel = await CreateHotelAsync();
+        var booking = await SaveConfirmedAsync(hotel, hotel.Today);
+        await CheckInAsync(booking.Id, hotel.Rooms[0].Id);
+        await PayAsync(booking.Id, 2500m);
+
+        var stay = await (await api.Client.PostJsonAsync($"{Url}/bookings/{booking.Id}/check-out", new { })).ReadAsync<StayResponse>();
+
+        Assert.Equal((hotel.Today.AddDays(1), 2500m, 0m), (stay.CheckOutDate, stay.Invoice!.Total, stay.Invoice.Balance));
     }
 
     [Fact]
