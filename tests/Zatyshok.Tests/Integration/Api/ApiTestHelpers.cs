@@ -31,6 +31,15 @@ internal static class Seed
     public static readonly Guid LvivStandardRate = DevelopmentDataSeeder.RateId(1, 0);
 
     public static readonly Guid Breakfast = DevelopmentDataSeeder.ServiceId(1);
+
+    /// <summary>Олена Коваленко: a guest without an account, with a document and an email.</summary>
+    public static readonly Guid Kovalenko = DevelopmentDataSeeder.GuestId(2);
+
+    /// <summary>The confirmed demo booking of «Затишок Львів», Standard, 10–12.03.2027.</summary>
+    public static readonly Guid ConfirmedLvivBooking = DevelopmentDataSeeder.BookingId(1);
+
+    /// <summary>The new demo booking of «Затишок Львів», Superior, 15–18.03.2027.</summary>
+    public static readonly Guid NewLvivBooking = DevelopmentDataSeeder.BookingId(2);
 }
 
 /// <summary>JSON as the API writes it: camelCase names and enums as strings.</summary>

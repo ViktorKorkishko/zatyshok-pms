@@ -12,7 +12,7 @@ namespace Zatyshok.Infrastructure.Modules.Bookings;
 /// and prices come from the contracts of «Номерний фонд і тарифи» (table 9.6), the bookings are this
 /// module's own tables, and the formula itself is <see cref="AvailabilityCalculator"/> (12.8.2).
 /// <para>
-/// The search takes no lock: it shows the state at the moment of the request. Creating a booking (to be added later)
+/// The search takes no lock: it shows the state at the moment of the request. Creating a booking (BookingService)
 /// counts again under the rate lock, in one transaction with the insert (listing 12.1). The search is not
 /// limited by the hotel scope: availability and prices are what the portal shows to anyone (FR-10).
 /// </para>
@@ -49,7 +49,7 @@ internal sealed class AvailabilityService(ZatyshokDbContext db, IRoomCatalog cat
             .ToDictionary(p => (p.HotelId, p.RoomCategoryId));
         var rooms = (await inventory.GetSellableRoomsAsync(hotelIds, categoryIds, cancellationToken))
             .ToDictionary(r => (r.HotelId, r.RoomCategoryId));
-        var booked = await CountBookedRoomsAsync(hotelIds, categoryIds, search.CheckIn, search.CheckOut, cancellationToken);
+        var booked = await BookedRooms.CountPerNightAsync(db, hotelIds, categoryIds, search.CheckIn, search.CheckOut, cancellationToken);
 
         return hotels
             .Select(hotel => ToOffers(hotel, categories
@@ -145,39 +145,6 @@ internal sealed class AvailabilityService(ZatyshokDbContext db, IRoomCatalog cat
         }
 
         return fitting;
-    }
-
-    /// <summary>
-    /// The «booked» part of listing 12.1 for every pair at once: how many bookings of the pair in the
-    /// statuses that take a room (confirmed, checked in) include each night of [checkIn, checkOut).
-    /// The nights are counted from BookingNights, one row per night of a booking.
-    /// </summary>
-    private async Task<Dictionary<(Guid HotelId, Guid RoomCategoryId), IReadOnlyDictionary<DateOnly, int>>> CountBookedRoomsAsync(
-        IReadOnlyCollection<Guid> hotelIds,
-        IReadOnlyCollection<Guid> categoryIds,
-        DateOnly checkIn,
-        DateOnly checkOut,
-        CancellationToken cancellationToken)
-    {
-        var hotels = hotelIds.ToArray();
-        var categories = categoryIds.ToArray();
-        var statuses = AvailabilityCalculator.StatusesThatTakeRooms.ToArray();
-
-        var rows = await db.BookingNights.AsNoTracking()
-            .Where(n => hotels.Contains(n.Booking.HotelId)
-                        && categories.Contains(n.Booking.RoomCategoryId)
-                        && statuses.Contains(n.Booking.Status)
-                        // The period condition repeats the night condition below, but it lets PostgreSQL
-                        // pick the bookings by the index IX_Bookings_Availability, as in listing 12.1.
-                        && n.Booking.CheckInDate < checkOut && n.Booking.CheckOutDate > checkIn
-                        && n.Night >= checkIn && n.Night < checkOut)
-            .GroupBy(n => new { n.Booking.HotelId, n.Booking.RoomCategoryId, n.Night })
-            .Select(g => new { g.Key.HotelId, g.Key.RoomCategoryId, g.Key.Night, Bookings = g.Count() })
-            .ToListAsync(cancellationToken);
-
-        return rows
-            .GroupBy(r => (r.HotelId, r.RoomCategoryId))
-            .ToDictionary(g => g.Key, g => (IReadOnlyDictionary<DateOnly, int>)g.ToDictionary(r => r.Night, r => r.Bookings));
     }
 
     private static CategoryOffer ToOffer(

@@ -1,3 +1,5 @@
+using Zatyshok.Domain.Common;
+
 namespace Zatyshok.Domain.Modules.Rooms;
 
 /// <summary>A hotel of the network (table 12.6).</summary>
@@ -91,16 +93,5 @@ public class Hotel
 
     private TimeZoneInfo FindTimeZone() => FindTimeZone(TimeZoneId);
 
-    private static TimeZoneInfo FindTimeZone(string timeZoneId)
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-        }
-        catch (TimeZoneNotFoundException) when (timeZoneId == "Europe/Kyiv")
-        {
-            // Windows builds with an older ICU know Kyiv only by its former IANA id.
-            return TimeZoneInfo.FindSystemTimeZoneById("Europe/Kiev");
-        }
-    }
+    private static TimeZoneInfo FindTimeZone(string timeZoneId) => TimeZones.Find(timeZoneId);
 }

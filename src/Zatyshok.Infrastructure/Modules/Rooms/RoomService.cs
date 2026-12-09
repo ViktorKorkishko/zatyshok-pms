@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Rooms;
+using Zatyshok.Infrastructure.Common;
 using Zatyshok.Infrastructure.Persistence;
 
 namespace Zatyshok.Infrastructure.Modules.Rooms;

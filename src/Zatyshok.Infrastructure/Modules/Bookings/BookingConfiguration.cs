@@ -33,7 +33,8 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
         });
 
         // The number shown to the guest comes from a sequence (starts at 100001, see
-        // ZatyshokDbContext). EF leaves the column out of INSERT and reads the value back.
+        // ZatyshokDbContext). BookingService takes it before the insert (Booking.AssignNumber); for a
+        // booking without it (Number = 0) EF leaves the column out of INSERT and reads the value back.
         builder.Property(b => b.Number).HasDefaultValueSql("nextval('bookings.\"BookingNumbers\"')");
 
         builder.Property(b => b.Status)
