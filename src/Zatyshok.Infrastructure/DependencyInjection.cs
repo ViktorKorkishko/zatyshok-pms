@@ -4,9 +4,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Zatyshok.Domain.Common;
+using Zatyshok.Infrastructure.Common;
 using Zatyshok.Infrastructure.Modules.Audit;
+using Zatyshok.Infrastructure.Modules.Billing;
 using Zatyshok.Infrastructure.Modules.Bookings;
+using Zatyshok.Infrastructure.Modules.FrontDesk;
 using Zatyshok.Infrastructure.Modules.Guests;
+using Zatyshok.Infrastructure.Modules.Housekeeping;
 using Zatyshok.Infrastructure.Modules.Identity;
 using Zatyshok.Infrastructure.Modules.Notifications;
 using Zatyshok.Infrastructure.Modules.Rooms;
@@ -32,6 +36,9 @@ public static class DependencyInjection
         // Outside a request (the Worker) nobody is signed in; the API registers the user of the request instead.
         services.TryAddScoped<ICurrentUser>(_ => SystemUser.Instance);
 
+        // The hotels of the records of a request, for the audit entries of records that do not keep their hotel.
+        services.AddScoped<KnownHotels>();
+
         // Application services of the modules (9.4.1); each module registers its own.
         services.AddAuditModule();
         services.AddIdentityModule();
@@ -39,6 +46,9 @@ public static class DependencyInjection
         services.AddGuestsModule();
         services.AddBookingsModule();
         services.AddNotificationsModule();
+        services.AddHousekeepingModule();
+        services.AddBillingModule();
+        services.AddFrontDeskModule();
         return services;
     }
 

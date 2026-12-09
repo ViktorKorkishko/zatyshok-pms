@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -36,7 +37,8 @@ public class AccessApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         {
             foreach (var operation in path.Value.EnumerateObject().Where(o => o.Value.TryGetProperty("security", out _)))
             {
-                var url = path.Name.Replace("{id}", Guid.NewGuid().ToString());
+                // Every path parameter is an id ({id}, {itemId}); an unfilled one would give 404 before sign-in is checked.
+                var url = Regex.Replace(path.Name, @"\{[^}]+\}", _ => Guid.NewGuid().ToString());
                 using var request = new HttpRequestMessage(new HttpMethod(operation.Name.ToUpperInvariant()), url);
                 if (operation.Name is "post" or "put")
                 {

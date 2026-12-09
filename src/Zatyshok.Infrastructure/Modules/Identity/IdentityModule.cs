@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Zatyshok.Domain.Modules.Audit.Contracts;
 using Zatyshok.Domain.Modules.Identity;
+using Zatyshok.Domain.Modules.Identity.Contracts;
 
 namespace Zatyshok.Infrastructure.Modules.Identity;
 
@@ -14,6 +15,9 @@ public static class IdentityModule
         services.AddScoped<AuthService>();
         services.AddScoped<AccountService>();
         services.AddScoped<StaffAccountService>();
+
+        // Contract of table 9.6: other modules see the staff only through it.
+        services.AddScoped<IUserDirectory, UserDirectory>();
 
         // FR-04: accounts go to the audit log. The email of an account is personal data (NFR-09), the password hash
         // is never written, and the login counters are described by the Login, LoginFailed and Lockout entries.

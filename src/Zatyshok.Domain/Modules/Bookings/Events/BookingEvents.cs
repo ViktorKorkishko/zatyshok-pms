@@ -26,11 +26,14 @@ public sealed record BookingConfirmed(BookingDetails Booking, DateTime OccurredA
 
 /// <summary>
 /// Dates, category, number of guests or wishes of a New or Confirmed booking changed (FR-14). One event per
-/// save, however many fields changed: Notifications queues one letter, and Billing (later) syncs the invoice lines.
+/// save, however many fields changed: Notifications queues one letter, and Billing makes the accommodation lines of
+/// an invoice opened by a prepayment match the nights (FR-31).
 /// </summary>
 /// <param name="IsConfirmed">The booking is confirmed, i.e. the guest has already got a confirmation letter.</param>
 /// <param name="ChangedFields">Names of the changed fields, e.g. CheckOutDate, TotalPrice.</param>
-public sealed record BookingChanged(BookingDetails Booking, bool IsConfirmed, IReadOnlyList<string> ChangedFields, DateTime OccurredAtUtc)
+/// <param name="Nights">The nights of the booking after the change, with their prices.</param>
+public sealed record BookingChanged(
+    BookingDetails Booking, bool IsConfirmed, IReadOnlyList<string> ChangedFields, IReadOnlyList<NightPrice> Nights, DateTime OccurredAtUtc)
     : IDomainEvent;
 
 /// <summary>New or Confirmed → Cancelled (FR-15, UC-07): Notifications queues the cancellation letter.</summary>
@@ -39,3 +42,10 @@ public sealed record BookingChanged(BookingDetails Booking, bool IsConfirmed, IR
 /// <param name="ByGuest">The guest cancelled the booking.</param>
 public sealed record BookingCancelled(BookingDetails Booking, bool WasConfirmed, string? Reason, bool ByGuest, DateTime OccurredAtUtc)
     : IDomainEvent;
+
+/// <summary>
+/// CheckedIn → Completed (FR-20, UC-13): Housekeeping creates the cleaning task after departure in the same
+/// transaction (FR-27, table 9.7).
+/// </summary>
+/// <param name="RoomId">The room the guest has left.</param>
+public sealed record BookingCompleted(BookingDetails Booking, Guid RoomId, DateTime OccurredAtUtc) : IDomainEvent;

@@ -9,6 +9,12 @@ namespace Zatyshok.Infrastructure.Modules.Rooms;
 /// <summary>Hotels, categories and night prices for other modules (<see cref="IRoomCatalog"/>, table 9.6).</summary>
 internal sealed class RoomCatalog(ZatyshokDbContext db, TimeProvider time) : IRoomCatalog
 {
+    public async Task<ServiceInfo?> FindServiceAsync(Guid serviceId, CancellationToken cancellationToken)
+        => await db.Services.AsNoTracking()
+            .Where(s => s.Id == serviceId)
+            .Select(s => new ServiceInfo(s.Id, s.Name, s.Price, s.IsActive))
+            .SingleOrDefaultAsync(cancellationToken);
+
     public async Task<HotelInfo?> FindHotelAsync(Guid hotelId, CancellationToken cancellationToken)
     {
         var hotel = await db.Hotels.AsNoTracking().SingleOrDefaultAsync(h => h.Id == hotelId, cancellationToken);

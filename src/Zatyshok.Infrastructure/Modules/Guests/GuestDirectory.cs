@@ -1,4 +1,6 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Zatyshok.Domain.Modules.Guests;
 using Zatyshok.Domain.Modules.Guests.Contracts;
 using Zatyshok.Infrastructure.Persistence;
 
@@ -7,10 +9,14 @@ namespace Zatyshok.Infrastructure.Modules.Guests;
 /// <summary>Profiles and corporate clients for other modules (<see cref="IGuestDirectory"/>, table 9.6).</summary>
 internal sealed class GuestDirectory(ZatyshokDbContext db) : IGuestDirectory
 {
+    // HasDocument is Guest.HasDocument() in SQL.
+    private static readonly Expression<Func<Guest, GuestInfo>> ToInfo = g => new GuestInfo(
+        g.Id, g.LastName, g.FirstName, g.MiddleName, g.Phone, g.Email, g.DocumentType != null && g.DocumentNumber != null && g.DocumentNumber.Trim() != "");
+
     public async Task<GuestInfo?> FindGuestAsync(Guid guestId, CancellationToken cancellationToken)
         => await db.Guests.AsNoTracking()
             .Where(g => g.Id == guestId)
-            .Select(g => new GuestInfo(g.Id, g.LastName, g.FirstName, g.MiddleName, g.Phone, g.Email))
+            .Select(ToInfo)
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<GuestInfo>> GetGuestsAsync(IReadOnlyCollection<Guid> guestIds, CancellationToken cancellationToken)
@@ -18,7 +24,7 @@ internal sealed class GuestDirectory(ZatyshokDbContext db) : IGuestDirectory
         var ids = guestIds.Distinct().ToArray();
         return await db.Guests.AsNoTracking()
             .Where(g => ids.Contains(g.Id))
-            .Select(g => new GuestInfo(g.Id, g.LastName, g.FirstName, g.MiddleName, g.Phone, g.Email))
+            .Select(ToInfo)
             .ToListAsync(cancellationToken);
     }
 

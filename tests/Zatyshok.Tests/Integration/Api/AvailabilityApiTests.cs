@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zatyshok.Api.Modules.Bookings;
+using Zatyshok.Api.Modules.Housekeeping;
 using Zatyshok.Domain.Modules.Bookings;
 using Zatyshok.Domain.Modules.Rooms;
 
@@ -244,8 +245,9 @@ public class AvailabilityApiTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         Assert.Equal(1, (await SearchOneCategoryAsync(hotel, start, start.AddDays(2))).AvailableRooms);
 
-        // The manual state change of FR-07 takes a room out of the formula at once.
-        await (await api.Client.PostAsync($"/api/v1/rooms/{hotel.Rooms[0].Id}/out-of-order", null)).AssertStatusAsync(HttpStatusCode.OK);
+        // A fault (FR-30) takes a room out of the formula at once.
+        var fault = await (await api.Client.PostJsonAsync("/api/v1/maintenance-issues", new { roomId = hotel.Rooms[0].Id, description = "Протікає стеля." }))
+            .ReadAsync<MaintenanceIssueResponse>(HttpStatusCode.Created);
         await (await api.Client.PostAsync($"/api/v1/rooms/{hotel.Rooms[1].Id}/deactivate", null)).AssertStatusAsync(HttpStatusCode.OK);
 
         // 1 room left for 2 bookings on the first night: a deficit of one room (12.8.3, UC-16 A2), which is
@@ -255,7 +257,7 @@ public class AvailabilityApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(0, category.AvailableRooms);
 
         // Back in service the room waits for cleaning (Dirty), but it is sold again.
-        await (await api.Client.PostAsync($"/api/v1/rooms/{hotel.Rooms[0].Id}/return-to-service", null)).AssertStatusAsync(HttpStatusCode.OK);
+        await (await api.Client.PostJsonAsync($"/api/v1/maintenance-issues/{fault.Id}/resolve", new { })).AssertStatusAsync(HttpStatusCode.OK);
         category = await SearchOneCategoryAsync(hotel, start, start.AddDays(2));
         Assert.Equal([0, 2], category.Nights.Select(n => n.FreeRooms));
     }

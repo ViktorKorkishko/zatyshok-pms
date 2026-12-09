@@ -467,13 +467,15 @@ public class Booking : IHasDomainEvents
     /// <summary>
     /// CheckedIn → Completed (FR-20, UC-13). The room stays on the booking for the stay history.
     /// The caller checks the invoice balance (a debt needs the manager's approval), closes the
-    /// invoice, moves the room to Dirty and creates the cleaning task.
+    /// invoice and moves the room to Dirty; the event <see cref="BookingCompleted"/> makes Housekeeping create
+    /// the cleaning task (table 9.7).
     /// </summary>
     public void CheckOut(Guid? authorUserId, DateTime nowUtc)
     {
         EnsureStatus("виселити", BookingStatus.CheckedIn);
         CheckedOutAtUtc = nowUtc;
         ChangeStatus(BookingStatus.Completed, null, authorUserId, nowUtc);
+        _domainEvents.Add(new BookingCompleted(Details(), RoomId!.Value, nowUtc));
     }
 
     /// <summary>
@@ -607,7 +609,8 @@ public class Booking : IHasDomainEvents
             changedFields = earlier.ChangedFields.Union(changedFields).ToList();
         }
 
-        _domainEvents.Add(new BookingChanged(Details(), Status == BookingStatus.Confirmed, changedFields, nowUtc));
+        _domainEvents.Add(new BookingChanged(
+            Details(), Status == BookingStatus.Confirmed, changedFields, _nights.Select(n => new NightPrice(n.Night, n.Price)).ToList(), nowUtc));
     }
 
     private BookingDetails Details() => new(
