@@ -34,7 +34,14 @@ public record StayView(
     DateOnly CheckOutDate,
     int GuestsCount,
     decimal TotalPrice,
-    StayInvoice? Invoice);
+    StayInvoice? Invoice)
+{
+    /// <summary>
+    /// Only for an arrival of the dashboard (UC-21): a clean room waits for the guest — the one pre-assigned to the
+    /// booking, or a free room of the booked category that no earlier arrival takes.
+    /// </summary>
+    public bool? HasReadyRoom { get; init; }
+}
 
 /// <summary>A room the guest of a booking may be checked in to (UC-12, step 2 and A1).</summary>
 /// <param name="Status">Free, Reserved (for this booking) or Dirty (of the booked category, to clean first).</param>
@@ -90,10 +97,33 @@ public class FrontDeskService(
             hotel.Id,
             hotel.Name,
             hotel.Today,
-            stays.Where(s => s.Status == BookingInfo.Confirmed).ToList(),
+            WithReadyRooms(stays.Where(s => s.Status == BookingInfo.Confirmed).ToList(), rooms),
             stays.Where(s => s.Status == BookingInfo.CheckedIn && s.CheckOutDate <= hotel.Today).ToList(),
             stays.Where(s => s.Status == BookingInfo.CheckedIn).OrderBy(s => s.RoomNumber, StringComparer.Ordinal).ToList(),
             RoomStatuses.ToDictionary(status => status, status => rooms.Count(r => r.Status == status)));
+    }
+
+    // UC-21: whether a clean room waits for each arrival. A pre-assigned room is Reserved for it; the others share the
+    // free rooms of their category in the order of the list.
+    private static List<StayView> WithReadyRooms(IReadOnlyList<StayView> arrivals, IReadOnlyList<RoomInfo> rooms)
+    {
+        var free = rooms.Where(r => r.Status == RoomInfo.Free)
+            .GroupBy(r => r.RoomCategoryId)
+            .ToDictionary(g => g.Key, g => g.Count());
+        var result = new List<StayView>(arrivals.Count);
+        foreach (var arrival in arrivals)
+        {
+            var ready = arrival.RoomId is not null;
+            if (!ready && free.TryGetValue(arrival.RoomCategoryId, out var left) && left > 0)
+            {
+                free[arrival.RoomCategoryId] = left - 1;
+                ready = true;
+            }
+
+            result.Add(arrival with { HasReadyRoom = ready });
+        }
+
+        return result;
     }
 
     /// <summary>The card of a stay: the booking, the guest, the room and the invoice.</summary>

@@ -132,6 +132,14 @@ public sealed class AssignTaskRequest
     public Guid AssignedToUserId { get; init; }
 }
 
+/// <summary>Номер, на який чекає рецепція (UC-12 А1).</summary>
+public sealed class UrgentCleaningRequest
+{
+    /// <summary>Номер, що потребує прибирання.</summary>
+    /// <example>33333333-3333-3333-3333-333333330002</example>
+    public Guid RoomId { get; init; }
+}
+
 /// <summary>Фільтри списку завдань. Покоївка завжди бачить лише свої завдання.</summary>
 public sealed class HousekeepingTaskListQuery : PageQuery
 {
@@ -328,6 +336,17 @@ public sealed class AssignTaskRequestValidator : RequestValidator<AssignTaskRequ
     {
         RuleFor(a => a.AssignedToUserId)
             .NotEmpty().WithMessage("Оберіть покоївку.");
+    }
+}
+
+/// <summary>Rules of <see cref="UrgentCleaningRequest"/>.</summary>
+public sealed class UrgentCleaningRequestValidator : RequestValidator<UrgentCleaningRequest>
+{
+    /// <summary>Creates the rules.</summary>
+    public UrgentCleaningRequestValidator()
+    {
+        RuleFor(r => r.RoomId)
+            .NotEmpty().WithMessage("Оберіть номер.");
     }
 }
 

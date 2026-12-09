@@ -60,6 +60,14 @@ export function describe(entry: HistoryEntry, categories: Map<string, string>): 
   }
 }
 
+/** The kinds of events of the history, for its filter (UC-17, step 3). */
+export const historyEventNames: Record<HistoryEntry['eventType'], string> = {
+  Created: 'Створення',
+  FieldChanged: 'Зміни полів',
+  StatusChanged: 'Зміни статусу',
+  PaymentRecorded: 'Платежі',
+}
+
 export const letterTypeNames: Record<string, string> = {
   BookingConfirmed: 'Підтвердження бронювання',
   BookingChanged: 'Зміна бронювання',

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Bookings;
 using Zatyshok.Domain.Modules.Guests.Contracts;
+using Zatyshok.Domain.Modules.Identity.Contracts;
 using Zatyshok.Domain.Modules.Notifications.Contracts;
 using Zatyshok.Domain.Modules.Rooms.Contracts;
 using Zatyshok.Infrastructure.Common;
@@ -57,6 +58,12 @@ public record BookingView(
 {
     /// <summary>The letters about the booking with their delivery (UC-20, UC-22 A1); only in the card.</summary>
     public IReadOnlyList<BookingLetter> Letters { get; init; } = [];
+
+    /// <summary>
+    /// The names of the staff who wrote the history of the booking (UC-17); only in the card, and in the card of the
+    /// guest every employee is «працівник готелю». An author who is not among them is the guest of the portal.
+    /// </summary>
+    public IReadOnlyDictionary<Guid, string> AuthorNames { get; init; } = new Dictionary<Guid, string>();
 }
 
 /// <summary>A letter to the guest about the booking and how its delivery went (UC-22 A1).</summary>
@@ -84,10 +91,14 @@ public class BookingService(
     IRoomInventory inventory,
     IGuestDirectory guests,
     ILetterLog letterLog,
+    IUserDirectory staff,
     TimeProvider time,
     ICurrentUser currentUser,
     ILogger<BookingService> logger)
 {
+    /// <summary>How an employee is named in the history of the booking that the guest sees.</summary>
+    public const string HotelStaffName = "працівник готелю";
+
     // The author of the history records (FR-17): the signed-in operator; null is the system.
     private Guid? AuthorUserId => currentUser.UserId;
 
@@ -384,9 +395,13 @@ public class BookingService(
             ?? throw NotFound();
 
         var letters = await letterLog.GetBookingLettersAsync(booking.Id, cancellationToken);
+        var authors = await staff.GetStaffAsync(booking.History.Select(h => h.AuthorUserId).OfType<Guid>().ToList(), cancellationToken);
+
+        // The guest sees that the hotel changed the booking, not who of the staff did it.
         return (await ToViewsAsync([booking], cancellationToken)).Single() with
         {
             Letters = letters.Select(l => new BookingLetter(l.Type, l.Status, l.AttemptCount, l.CreatedAtUtc, l.SentAtUtc)).ToList(),
+            AuthorNames = authors.ToDictionary(a => a.Id, a => ownerGuestId is null ? a.FullName : HotelStaffName),
         };
     }
 

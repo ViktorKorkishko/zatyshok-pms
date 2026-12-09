@@ -70,6 +70,13 @@ public sealed class StayResponse
     /// <summary>Рахунок; немає — ще не відкритий (його відкриває передоплата або заселення).</summary>
     public StayInvoiceResponse? Invoice { get; init; }
 
+    /// <summary>
+    /// Лише в заїздах панелі (UC-21): чи чекає на гостя прибраний номер — закріплений за бронюванням або вільний
+    /// номер заброньованої категорії, якого не забирають заїзди вище в списку. В інших місцях — порожньо.
+    /// </summary>
+    /// <example>true</example>
+    public bool? HasReadyRoom { get; init; }
+
     internal static StayResponse From(StayView view) => new()
     {
         BookingId = view.BookingId,
@@ -88,6 +95,7 @@ public sealed class StayResponse
         GuestsCount = view.GuestsCount,
         TotalPrice = view.TotalPrice,
         Invoice = view.Invoice is null ? null : StayInvoiceResponse.From(view.Invoice),
+        HasReadyRoom = view.HasReadyRoom,
     };
 }
 

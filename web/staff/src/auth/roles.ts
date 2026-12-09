@@ -42,8 +42,10 @@ export const can = {
   viewRooms: [Administrator, HotelManager, Receptionist, HeadHousekeeper, Housekeeper],
   addRoomNote: [HotelManager, Receptionist, HeadHousekeeper, Housekeeper],
   switchRoomService: [Administrator, HotelManager],
+  manageRooms: [Administrator, HotelManager],
   doOwnTasks: [Housekeeper],
   manageTasks: [HeadHousekeeper, HotelManager],
+  hurryCleaning: [Receptionist, HeadHousekeeper, HotelManager],
   viewIssues: [Housekeeper, HeadHousekeeper, HotelManager],
   reportIssues: [Housekeeper, HeadHousekeeper, HotelManager],
   resolveIssues: [HeadHousekeeper, HotelManager],
@@ -77,11 +79,12 @@ export const navItems: NavItem[] = [
   { to: '/bookings', label: 'Бронювання', permission: 'viewBookings' },
   { to: '/guests', label: 'Гості', permission: 'manageGuests' },
   { to: '/housekeeping', label: 'Прибирання', permission: 'manageTasks' },
+  // Before «Номери»: the administrator starts with the users (UC-02, step 2).
+  { to: '/staff', label: 'Персонал', permission: 'manageStaff' },
   { to: '/rooms', label: 'Номери', permission: 'viewRooms' },
   { to: '/maintenance', label: 'Несправності', permission: 'viewIssues' },
   { to: '/invoices', label: 'Рахунки', permission: 'viewInvoices' },
   { to: '/reports', label: 'Звіти', permission: 'viewOccupancy' },
-  { to: '/staff', label: 'Персонал', permission: 'manageStaff' },
   { to: '/audit', label: 'Журнал аудиту', permission: 'viewAudit' },
 ]
 

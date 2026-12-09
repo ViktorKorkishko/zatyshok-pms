@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using Zatyshok.Api.Common.Paging;
 using Zatyshok.Api.Modules.Billing;
 using Zatyshok.Api.Modules.Bookings;
@@ -287,6 +288,41 @@ public class FrontDeskApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(dashboard.InHouse.Select(s => s.BookingId), ownHotel.InHouse.Select(s => s.BookingId));
         Assert.Contains("hotelId", (await Problem.ReadAsync(withoutHotel, HttpStatusCode.BadRequest)).Errors!.Keys);
         await Problem.ReadAsync(otherHotel, HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task DashboardTellsWhetherACleanRoomWaitsForEachArrival()
+    {
+        // UC-21: the pre-assigned room waits for its guest; the other arrivals share the free rooms of the category,
+        // and a dirty room is not ready yet.
+        var hotel = await CreateHotelAsync(rooms: 4);
+        var today = hotel.Today;
+        var assigned = await SaveConfirmedAsync(hotel, today);
+        var first = await SaveConfirmedAsync(hotel, today);
+        var second = await SaveConfirmedAsync(hotel, today);
+        var inHouse = await SaveCheckedInAsync(hotel, hotel.Rooms[3], today.AddDays(-1), nights: 2);
+        await (await api.Client.PostJsonAsync($"{Url}/bookings/{assigned.Id}/assign-room", new { roomId = hotel.Rooms[0].Id })).AssertStatusAsync(HttpStatusCode.OK);
+        await using (var db = api.CreateDbContext())
+        {
+            var dirty = await db.Rooms.SingleAsync(r => r.Id == hotel.Rooms[2].Id);
+            dirty.Occupy(reservedForThisBooking: false);
+            dirty.MarkDirty();
+            await db.SaveChangesAsync();
+        }
+
+        var dashboard = await (await api.Client.GetAsync($"{Url}/dashboard?hotelId={hotel.Hotel.Id}")).ReadAsync<FrontDeskDashboardResponse>();
+
+        var ready = dashboard.Arrivals.ToDictionary(s => s.BookingId, s => s.HasReadyRoom);
+        Assert.Equal(3, ready.Count);
+        Assert.True(ready[assigned.Id]);
+        Assert.Equal([false, true], new[] { ready[first.Id], ready[second.Id] }.Order());
+        Assert.Null(Assert.Single(dashboard.InHouse, s => s.BookingId == inHouse.Id).HasReadyRoom);
+
+        // The free room is taken: no clean room is left for the other arrival.
+        var checkedIn = ready[first.Id] == true ? first : second;
+        await CheckInAsync(checkedIn.Id, hotel.Rooms[1].Id);
+        var later = await (await api.Client.GetAsync($"{Url}/dashboard?hotelId={hotel.Hotel.Id}")).ReadAsync<FrontDeskDashboardResponse>();
+        Assert.False(Assert.Single(later.Arrivals, s => s.BookingId != assigned.Id).HasReadyRoom);
     }
 
     [Fact]

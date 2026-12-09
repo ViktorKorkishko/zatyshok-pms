@@ -20,8 +20,8 @@ public sealed record StaffAccountFilter(string? RoleCode, Guid? HotelId, UserSta
 /// <summary>
 /// Staff accounts in the hands of the administrator (FR-03, UC-10): creation with a temporary password sent by email,
 /// changes of the name, the role and the hotel, blocking and unblocking, and the reset of the password. Accounts are
-/// never deleted, only blocked, so the audit log keeps the names of their actions. A blocked user cannot sign in or
-/// renew a session; an access token already issued works until its 15 minutes end.
+/// never deleted, only blocked, so the audit log keeps the names of their actions. A blocked user cannot sign in, and
+/// the access tokens of the ended sessions stop working at once; a new role or hotel comes with the next renewal.
 /// </summary>
 public class StaffAccountService(
     ZatyshokDbContext db,

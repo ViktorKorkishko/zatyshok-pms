@@ -145,6 +145,34 @@ public class HousekeepingTaskService(
         return await GetAsync(task.Id, cancellationToken);
     }
 
+    /// <summary>
+    /// The front desk waits for a room that is not clean yet (UC-12 A1): the open cleaning tasks of the room get the high
+    /// priority, so the housekeeper sees them first (UC-23). A room without an open task has nothing to hurry (409).
+    /// </summary>
+    public async Task<IReadOnlyList<TaskView>> MakeRoomUrgentAsync(Guid roomId, CancellationToken cancellationToken)
+    {
+        var room = await FindRoomAsync(roomId, cancellationToken);
+        var open = await db.HousekeepingTasks
+            .Where(t => t.RoomId == room.Id
+                        && (t.Status == HousekeepingTaskStatus.New
+                            || t.Status == HousekeepingTaskStatus.Assigned
+                            || t.Status == HousekeepingTaskStatus.InProgress))
+            .ToListAsync(cancellationToken);
+        if (open.Count == 0)
+        {
+            throw new DomainException($"Для номера {room.Number} немає відкритого завдання на прибирання.");
+        }
+
+        foreach (var task in open)
+        {
+            task.MakeUrgent();
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Cleaning of room {RoomId} made urgent: {Count} tasks.", room.Id, open.Count);
+        return await ToViewsAsync(open, cancellationToken);
+    }
+
     /// <summary>Assigned → InProgress by the housekeeper the task is assigned to (UC-14, step 1).</summary>
     public Task<TaskView> StartAsync(Guid id, CancellationToken cancellationToken)
         => DoAsync(id, HousekeepingTaskStatus.InProgress, (task, _, now, _) =>

@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, unwrap } from '../../api/client'
 import { useRefresh } from '../../api/invalidate'
 import type { RoomOption, Stay } from '../../api/types'
+import { allows } from '../../auth/roles'
+import { useUser } from '../../auth/session'
 import { formatDate } from '../../format'
 import { ErrorAlert, Field, Loading, Notice } from '../../ui/controls'
 import { Dialog } from '../../ui/Dialog'
@@ -37,8 +39,10 @@ function roomNote(room: RoomOption): string {
  * document form first (UC-12 A3).
  */
 export function CheckInDialog({ stay, onClose }: { stay: Stay; onClose: () => void }) {
+  const user = useUser()
   const refresh = useRefresh()
   const toast = useToast()
+  const [hurried, setHurried] = useState<string[]>([])
   const [chosen, setChosen] = useState<string>()
   const [documentSaved, setDocumentSaved] = useState(false)
 
@@ -57,6 +61,17 @@ export function CheckInDialog({ stay, onClose }: { stay: Stay; onClose: () => vo
       await refresh('front-desk', 'bookings', 'rooms', 'invoices')
       toast(`${result.guestName}: заселено в номер ${result.roomNumber}.`)
       onClose()
+    },
+  })
+
+  // UC-12 A1: the guest waits, so the cleaning of a dirty room of the booked category goes first for the housekeeper.
+  const hurry = useMutation({
+    mutationFn: (room: RoomOption) =>
+      unwrap(api.POST('/api/v1/housekeeping-tasks/urgent', { body: { roomId: room.id } })).then(() => room),
+    onSuccess: async (room) => {
+      setHurried((ids) => [...ids, room.id])
+      await refresh('tasks')
+      toast(`Прибирання номера ${room.number} стало терміновим: покоївка побачить його першим.`)
     },
   })
 
@@ -95,6 +110,7 @@ export function CheckInDialog({ stay, onClose }: { stay: Stay; onClose: () => vo
         <ErrorAlert error={checkIn.error} />
         {rooms.isPending ? <Loading label="Підбираємо номери…" /> : null}
         <ErrorAlert error={rooms.error} />
+        <ErrorAlert error={hurry.error} />
         {rooms.data && options.length === 0 ? (
           <Notice tone="warning">Немає вільних номерів, що вміщують гостей. Перевірте стан номерів.</Notice>
         ) : null}
@@ -119,6 +135,16 @@ export function CheckInDialog({ stay, onClose }: { stay: Stay; onClose: () => vo
                     </span>
                     <span className="muted small">{roomNote(option)}</span>
                   </label>
+                  {option.status === 'Dirty' && allows(user.role, 'hurryCleaning') ? (
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      disabled={hurried.includes(option.id) || hurry.isPending}
+                      onClick={() => hurry.mutate(option)}
+                    >
+                      {hurried.includes(option.id) ? 'Прибирання термінове' : 'Прибрати першочергово'}
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>

@@ -15,7 +15,7 @@ import { CheckInDialog } from '../frontdesk/CheckInDialog'
 import { CheckOutDialog } from '../frontdesk/CheckOutDialog'
 import { CancelBookingDialog, EditBookingDialog } from './BookingDialogs'
 import { BookingStatusBadge } from './BookingStatusBadge'
-import { describe, letterStatusNames, letterTypeNames } from './history'
+import { describe, historyEventNames, letterStatusNames, letterTypeNames } from './history'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -40,6 +40,7 @@ export function BookingPage() {
   const categories = useRoomCategories()
   const [open, setOpen] = useState<Open>(null)
   const [stay, setStay] = useState<Stay | null>(null)
+  const [eventType, setEventType] = useState('')
 
   const booking = useQuery({
     queryKey: ['bookings', id],
@@ -160,7 +161,12 @@ export function BookingPage() {
             </dl>
           </div>
 
-          {allows(user.role, 'viewInvoices') ? <InvoicePanel bookingId={data.id} /> : null}
+          {allows(user.role, 'viewInvoices') ? (
+            <InvoicePanel
+              bookingId={data.id}
+              prepayment={['New', 'Confirmed'].includes(data.status) ? data.totalPrice : undefined}
+            />
+          ) : null}
 
           <div className="section">
             <h2>Ночі</h2>
@@ -193,18 +199,34 @@ export function BookingPage() {
 
         <div>
           <div className="card">
-            <h2>Історія</h2>
+            <div className="section-head">
+              <h2>Історія</h2>
+              <select
+                className="select-inline"
+                aria-label="Тип події"
+                value={eventType}
+                onChange={(event) => setEventType(event.target.value)}
+              >
+                <option value="">Усі події</option>
+                {Object.entries(historyEventNames).map(([value, name]) => (
+                  <option key={value} value={value}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
             <ol className="timeline">
-              {data.history.map((entry, index) => (
-                <li key={index}>
-                  <div>{describe(entry, categoryNames)}</div>
-                  <div className="muted small">
-                    {formatDateTime(entry.occurredAtUtc)}
-                    {entry.authorUserId ? null : ' · система'}
-                    {entry.comment && entry.eventType !== 'PaymentRecorded' ? ` · ${entry.comment}` : ''}
-                  </div>
-                </li>
-              ))}
+              {data.history
+                .filter((entry) => !eventType || entry.eventType === eventType)
+                .map((entry, index) => (
+                  <li key={index}>
+                    <div>{describe(entry, categoryNames)}</div>
+                    <div className="muted small">
+                      {formatDateTime(entry.occurredAtUtc)} · {entry.authorName}
+                      {entry.comment && entry.eventType !== 'PaymentRecorded' ? ` · ${entry.comment}` : ''}
+                    </div>
+                  </li>
+                ))}
             </ol>
           </div>
           <div className="card section">

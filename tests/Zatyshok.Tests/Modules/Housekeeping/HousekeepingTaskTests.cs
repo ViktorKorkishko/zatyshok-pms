@@ -129,6 +129,30 @@ public class HousekeepingTaskTests
         Assert.Throws<DomainException>(() => new HousekeepingTask(RoomId, HousekeepingTaskType.Deep, Now, priority: priority));
     }
 
+    [Theory]
+    [InlineData(HousekeepingTaskStatus.New)]
+    [InlineData(HousekeepingTaskStatus.Assigned)]
+    [InlineData(HousekeepingTaskStatus.InProgress)]
+    public void OpenTaskIsMadeUrgentWithoutChangingItsState(HousekeepingTaskStatus status)
+    {
+        var task = TaskIn(status);
+
+        task.MakeUrgent();
+
+        Assert.Equal((HousekeepingTask.HighPriority, status), (task.Priority, task.Status));
+    }
+
+    [Theory]
+    [InlineData(HousekeepingTaskStatus.Done)]
+    [InlineData(HousekeepingTaskStatus.Cancelled)]
+    public void FinishedTaskIsNotMadeUrgent(HousekeepingTaskStatus status)
+    {
+        var task = TaskIn(status);
+
+        Assert.Throws<InvalidTransitionException>(task.MakeUrgent);
+        Assert.Equal(HousekeepingTask.NormalPriority, task.Priority);
+    }
+
     private static HousekeepingTask TaskIn(HousekeepingTaskStatus status)
     {
         var task = new HousekeepingTask(RoomId, HousekeepingTaskType.AfterDeparture, Now, bookingId: BookingId);

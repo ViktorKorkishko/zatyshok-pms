@@ -141,6 +141,26 @@ public class HousekeepingTasksController(HousekeepingTaskService tasks) : Contro
     public async Task<HousekeepingTaskResponse> Complete(Guid id, CancellationToken cancellationToken)
         => HousekeepingTaskResponse.From(await tasks.CompleteAsync(id, cancellationToken));
 
+    /// <summary>Прибрати номер першочергово.</summary>
+    /// <remarks>
+    /// Рецепція чекає на номер, який ще не прибрано (UC-12 А1): відкриті завдання на прибирання номера отримують
+    /// високий пріоритет, і покоївка бачить їх першими (UC-23). Стан завдань не змінюється.
+    /// </remarks>
+    /// <param name="request">Номер.</param>
+    /// <param name="cancellationToken">Скасування запиту.</param>
+    /// <response code="200">Відкриті завдання номера з високим пріоритетом.</response>
+    /// <response code="400">Номер не вказано.</response>
+    /// <response code="404">Номер не знайдено або він поза областю видимості користувача.</response>
+    /// <response code="409">Для номера немає відкритого завдання на прибирання.</response>
+    [HttpPost("urgent")]
+    [AllowedRoles(Roles.Receptionist, Roles.HeadHousekeeper, Roles.HotelManager)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IReadOnlyList<HousekeepingTaskResponse>> MakeUrgent(UrgentCleaningRequest request, CancellationToken cancellationToken)
+        => (await tasks.MakeRoomUrgentAsync(request.RoomId, cancellationToken)).Select(HousekeepingTaskResponse.From).ToList();
+
     /// <summary>Скасувати завдання.</summary>
     /// <remarks>Непотрібне завдання скасовують, наприклад коли гість продовжив проживання (UC-14 А2).</remarks>
     /// <param name="id" example="ffffffff-ffff-ffff-ffff-ffffffffff01">Ідентифікатор завдання.</param>

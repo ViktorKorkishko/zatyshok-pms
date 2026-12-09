@@ -4388,6 +4388,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/housekeeping-tasks/urgent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Прибрати номер першочергово.
+         * @description Рецепція чекає на номер, який ще не прибрано (UC-12 А1): відкриті завдання на прибирання номера отримують
+         *     високий пріоритет, і покоївка бачить їх першими (UC-23). Стан завдань не змінюється.
+         *
+         *     **Ролі:** оператор рецепції, старша покоївка, менеджер готелю.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Номер. */
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UrgentCleaningRequest"];
+                };
+            };
+            responses: {
+                /** @description Відкриті завдання номера з високим пріоритетом. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HousekeepingTaskResponse"][];
+                    };
+                };
+                /** @description Номер не вказано. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "title": "Запит містить помилки",
+                         *       "status": 400,
+                         *       "detail": "Перевірте значення полів, перелічених в errors.",
+                         *       "errors": {
+                         *         "id": [
+                         *           "Некоректне значення."
+                         *         ]
+                         *       },
+                         *       "correlationId": "3ab598cb-5b99-4c5c-80cc-1344700e7472"
+                         *     }
+                         */
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Потрібно увійти: немає чинного токена доступу. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "title": "Потрібно увійти в систему",
+                         *       "status": 401,
+                         *       "detail": "Потрібно увійти: немає чинного токена доступу.",
+                         *       "correlationId": "3ab598cb-5b99-4c5c-80cc-1344700e7472"
+                         *     }
+                         */
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Роль користувача не має доступу до цієї дії. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "title": "Доступ заборонено",
+                         *       "status": 403,
+                         *       "detail": "Роль користувача не має доступу до цієї дії.",
+                         *       "correlationId": "3ab598cb-5b99-4c5c-80cc-1344700e7472"
+                         *     }
+                         */
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Номер не знайдено або він поза областю видимості користувача. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "title": "Не знайдено",
+                         *       "status": 404,
+                         *       "detail": "Номер не знайдено або він поза областю видимості користувача.",
+                         *       "correlationId": "3ab598cb-5b99-4c5c-80cc-1344700e7472"
+                         *     }
+                         */
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Для номера немає відкритого завдання на прибирання. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "title": "Конфлікт із поточним станом даних",
+                         *       "status": 409,
+                         *       "detail": "Для номера немає відкритого завдання на прибирання.",
+                         *       "correlationId": "3ab598cb-5b99-4c5c-80cc-1344700e7472"
+                         *     }
+                         */
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/housekeeping-tasks/{id}/cancel": {
         parameters: {
             query?: never;
@@ -11056,6 +11193,12 @@ export interface components {
              */
             authorUserId: string | null;
             /**
+             * @description Хто, словами (UC-17): ім'я працівника, «гість» або «система»; у бронюванні, яке бачить гість, кожен працівник —
+             *     «працівник готелю».
+             * @example Ковальчук Олена Петрівна
+             */
+            authorName: string;
+            /**
              * @description Що сталося: Created — створення, FieldChanged — зміна поля, StatusChanged — зміна статусу, PaymentRecorded —
              *     платіж або повернення в рахунку.
              * @example FieldChanged
@@ -13967,6 +14110,12 @@ export interface components {
             totalPrice: number;
             /** @description Рахунок; немає — ще не відкритий (його відкриває передоплата або заселення). */
             invoice: components["schemas"]["StayInvoiceResponse"] | null;
+            /**
+             * @description Лише в заїздах панелі (UC-21): чи чекає на гостя прибраний номер — закріплений за бронюванням або вільний
+             *     номер заброньованої категорії, якого не забирають заїзди вище в списку. В інших місцях — порожньо.
+             * @example true
+             */
+            hasReadyRoom: boolean | null;
         };
         /** @description Зміна облікового запису співробітника (UC-10): ПІБ, роль і готель замінюються всі разом. */
         UpdateStaffAccountRequest: {
@@ -13986,6 +14135,15 @@ export interface components {
              * @example 22222222-2222-2222-2222-222222222202
              */
             hotelId?: string | null;
+        };
+        /** @description Номер, на який чекає рецепція (UC-12 А1). */
+        UrgentCleaningRequest: {
+            /**
+             * Format: uuid
+             * @description Номер, що потребує прибирання.
+             * @example 33333333-3333-3333-3333-333333330002
+             */
+            roomId?: string;
         };
         /** @enum {string} */
         UserStatus: "PendingConfirmation" | "Active" | "Blocked";
