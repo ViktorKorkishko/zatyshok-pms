@@ -70,6 +70,9 @@ builder.Services.AddReverseProxySupport(builder.Configuration);
 
 var app = builder.Build();
 
+// The first record of the log says which release runs (CHANGELOG.md): what a report of an error starts with.
+app.Logger.LogInformation("Zatyshok API {Version}, environment {Environment}", ReleaseInfo.Version, app.Environment.EnvironmentName);
+
 var behindReverseProxy = HostingSetup.IsBehindReverseProxy(app.Configuration);
 if (behindReverseProxy)
 {

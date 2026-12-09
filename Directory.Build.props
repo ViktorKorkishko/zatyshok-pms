@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- The version of the release (CHANGELOG.md). The staff workplace (web/staff/package.json) and the tag
+         of the images (v1.2.3 → 1.2.3) carry the same number. -->
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+</Project>

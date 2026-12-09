@@ -22,6 +22,8 @@
 | `.github/workflows` | Конвеєр CI/CD на GitHub Actions (див. «CI/CD») |
 | `web/staff` | Робоче місце персоналу: React 19 + TypeScript (Vite), див. [web/staff/README.md](web/staff/README.md) |
 | `web/guest` | Заготовка порталу гостя: інтерфейсу ще немає, дії гостя доступні через API |
+| `docs/user-guide` | [Посібник користувача](docs/user-guide/README.md) робочого місця персоналу за ролями |
+| `CHANGELOG.md` | [Журнал змін](CHANGELOG.md): що нового в кожній версії і відомі обмеження |
 
 ## Передумови
 

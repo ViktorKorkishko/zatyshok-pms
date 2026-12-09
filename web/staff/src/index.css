@@ -166,6 +166,14 @@ input.search {
   border-right: 1px solid var(--border);
 }
 
+/* The release at the bottom of the menu: what a report of an error starts with. */
+.app-version {
+  margin-top: auto;
+  padding: 12px 12px 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
 .nav-link {
   padding: 8px 12px;
   border-radius: 6px;
@@ -944,6 +952,10 @@ tfoot td {
 
   .nav-link {
     white-space: nowrap;
+  }
+
+  .app-version {
+    display: none;
   }
 
   .content {
