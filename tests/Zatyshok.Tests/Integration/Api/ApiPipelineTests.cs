@@ -108,6 +108,37 @@ public class ApiPipelineTests(ApiFixture api) : IClassFixture<ApiFixture>
         }
     }
 
+    [Fact]
+    public async Task SwaggerMarksEveryFieldOfAResponseAsRequiredAndKeepsNullableOnes()
+    {
+        var response = await api.Client.GetAsync("/swagger/v1/swagger.json");
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+
+        // The API writes every field of a response, so the client generated from the document may rely on them.
+        var responses = schemas.EnumerateObject().Where(s => s.Name.EndsWith("Response", StringComparison.Ordinal)).ToList();
+        Assert.Contains(responses, s => s.Name == "BookingResponse");
+        Assert.Contains(responses, s => s.Name == "BookingSummaryResponsePagedResponse");
+        foreach (var schema in responses)
+        {
+            var properties = schema.Value.GetProperty("properties").EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal);
+            var required = schema.Value.GetProperty("required").EnumerateArray().Select(r => r.GetString()!).Order(StringComparer.Ordinal);
+            Assert.Equal(properties, required);
+        }
+
+        var booking = schemas.GetProperty("BookingResponse").GetProperty("properties");
+        Assert.False(booking.GetProperty("id").TryGetProperty("nullable", out _));
+        Assert.True(booking.GetProperty("roomId").GetProperty("nullable").GetBoolean());
+
+        // A nullable enum or DTO keeps null: a guest may have no document yet, an arrival no invoice.
+        Assert.True(schemas.GetProperty("GuestResponse").GetProperty("properties").GetProperty("documentType").GetProperty("nullable").GetBoolean());
+        Assert.True(schemas.GetProperty("StayResponse").GetProperty("properties").GetProperty("invoice").GetProperty("nullable").GetBoolean());
+
+        // A request keeps optional fields: CheckOutRequest works without a body.
+        Assert.False(schemas.GetProperty("CheckOutRequest").TryGetProperty("required", out _));
+    }
+
     [Theory]
     [InlineData("contains spaces")]
     [InlineData("a-very-long-correlation-id-that-is-longer-than-sixty-four-characters-in-total")]

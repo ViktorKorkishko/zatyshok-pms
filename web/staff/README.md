@@ -1,75 +1,79 @@
-# React + TypeScript + Vite
+# Робоче місце персоналу
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Односторінковий застосунок (SPA) для працівників мережі «Затишок»: React 19, TypeScript, Vite. Працює поверх REST API
+(`src/Zatyshok.Api`) і показує кожній ролі лише її розділи; права перевіряє сам API.
 
-Currently, two official plugins are available:
+## Запуск
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Потрібні Node.js 22 і запущений API на `http://localhost:5084` (див. кореневий README).
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+cd web/staff
+npm ci
+npm run dev        # http://localhost:5173, запити /api Vite передає на API
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Інша адреса API: змінна `ZATYSHOK_API_URL`, наприклад `ZATYSHOK_API_URL=http://localhost:8080 npm run dev`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Розділи за ролями
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Після входу кожна роль потрапляє на свій перший розділ і бачить у меню лише ті, які їй дозволено.
 
-```
+| Роль | Розділи |
+|---|---|
+| Оператор рецепції | Рецепція, Бронювання, Гості, Номери, Рахунки |
+| Оператор відділу бронювання | Бронювання, Гості, Звіти (лише завантаження) |
+| Покоївка | Мої завдання, Номери, Несправності |
+| Старша покоївка | Прибирання, Номери, Несправності |
+| Менеджер готелю | Рецепція, Бронювання, Гості, Прибирання, Номери, Несправності, Рахунки, Звіти, Журнал аудиту |
+| Бухгалтер | Рахунки, Звіти |
+| Керівництво мережі | Звіти |
+| Адміністратор системи | Номери, Персонал, Журнал аудиту |
+
+Що де робиться:
+
+- **Рецепція** — заїзди, виїзди і гості, що проживають сьогодні, та номери за станами. Заселення: «Заселити» →
+  номер (система пропонує призначений або вільний номер категорії) → Enter; без документа гостя спершу відкривається
+  форма документа. Виселення: «Виселити»; якщо є борг, у тому ж вікні приймають оплату, а менеджер може погодити
+  виїзд із боргом. Клавіша «/» переводить курсор у пошук.
+- **Бронювання** — пошук за номером або прізвищем, картка з історією змін, листами гостю і рахунком; «Нове
+  бронювання» — три кроки: дати й категорія з доступності, гість, джерело і побажання.
+- **Рахунки** — позиції проживання й послуг, оплати й повернення; бухгалтер анулює помилковий платіж або рахунок
+  із причиною.
+- **Номери** — сітка за поверхами з фільтром станів; у картці номера — примітки, несправність (номер виходить з
+  продажу) і деактивація номера (менеджер, адміністратор).
+- **Мої завдання** — для телефона покоївки (від 360 px): «Почати», потім «Готово»; знайдену несправність
+  повідомляють кнопкою «Несправність» до завершення.
+- **Прибирання** — завдання готелю: нове завдання одразу пропонує покоївку, призначене можна перепризначити
+  навіть під час прибирання або скасувати.
+- **Несправності** — відкриті й усунені; «Повернути в експлуатацію» закриває несправність і створює генеральне
+  прибирання.
+- **Звіти** — завантаження і дохід за період (цей місяць, минулий, 30 днів, рік або свої дати) по днях чи місяцях,
+  для мережі — порівняння готелів; кожен графік має вигляд таблицею.
+- **Персонал** — облікові записи: новий співробітник отримує тимчасовий пароль листом; у картці — зміна ролі й
+  готелю, блокування і скидання пароля.
+- **Журнал аудиту** — хто, що і коли змінив; клік на людину або запис показує лише її дії чи історію запису.
+
+## Команди
+
+| Команда | Що робить |
+|---|---|
+| `npm run dev` | сервер розроблення з гарячим оновленням |
+| `npm run build` | перевірка типів і збирання в `dist/` |
+| `npm test` | модульні й компонентні тести (Vitest, Testing Library, jsdom) |
+| `npm run lint` | ESLint |
+| `npm run api:types` | оновити `src/api/schema.d.ts` з опису OpenAPI запущеного API |
+
+## Структура
+
+| Шлях | Вміст |
+|---|---|
+| `src/api` | клієнт API: типи з OpenAPI (`schema.d.ts`), токен доступу і його оновлення, помилки ProblemDetails |
+| `src/auth` | вхід, зміна пароля, сесія, ролі й меню |
+| `src/app` | маршрути, каркас сторінки, перевірка входу і прав |
+| `src/ui` | спільні елементи: поля форм, діалоги, повідомлення |
+| `src/features` | сторінки за розділами |
+| `src/test` | підроблений API для тестів |
+
+Сесія зберігається в `sessionStorage`: оновлення сторінки її не завершує, а закриття вкладки чи браузера на спільному
+комп'ютері рецепції — завершує.

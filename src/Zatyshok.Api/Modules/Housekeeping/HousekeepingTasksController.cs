@@ -88,8 +88,8 @@ public class HousekeepingTasksController(HousekeepingTaskService tasks) : Contro
 
     /// <summary>Призначити або перепризначити завдання.</summary>
     /// <remarks>
-    /// Завдання отримує покоївка готелю цього номера (UC-15, кроки 2–3); перепризначення можливе, доки прибирання не
-    /// почалося (UC-15 А1), і записується в журнал аудиту.
+    /// Завдання отримує покоївка готелю цього номера (UC-15, кроки 2–3). Перепризначити завдання іншій покоївці можна
+    /// і тоді, коли прибирання вже почалося (UC-15 А1); перепризначення записується в журнал аудиту.
     /// </remarks>
     /// <param name="id" example="ffffffff-ffff-ffff-ffff-ffffffffff01">Ідентифікатор завдання.</param>
     /// <param name="request">Покоївка.</param>
@@ -97,7 +97,7 @@ public class HousekeepingTasksController(HousekeepingTaskService tasks) : Contro
     /// <response code="200">Завдання після призначення.</response>
     /// <response code="400">Це не покоївка готелю цього номера або її обліковий запис заблоковано.</response>
     /// <response code="404">Завдання не знайдено.</response>
-    /// <response code="409">Прибирання вже почалося, завершене або скасоване.</response>
+    /// <response code="409">Завдання вже виконане або скасоване.</response>
     [HttpPost("{id:guid}/assign")]
     [AllowedRoles(Roles.HeadHousekeeper, Roles.HotelManager)]
     [ProducesResponseType(StatusCodes.Status200OK)]

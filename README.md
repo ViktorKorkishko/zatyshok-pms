@@ -18,11 +18,13 @@
 | `src/Zatyshok.Worker` | Фоновий обробник: надсилання листів з черги Outbox і регламентні завдання (неявки, непідтверджені облікові записи, строки зберігання) |
 | `tests/Zatyshok.Tests` | xUnit-тести: модульні, інтеграційні (PostgreSQL) і архітектурні |
 | `deploy/sql` | SQL-скрипти для розгортання (ролі й права БД) |
-| `web/staff`, `web/guest` | React-клієнти (цей етап їх не чіпає) |
+| `web/staff` | Робоче місце персоналу: React 19 + TypeScript (Vite), див. [web/staff/README.md](web/staff/README.md) |
+| `web/guest` | Заготовка порталу гостя: інтерфейсу ще немає, дії гостя доступні через API |
 
 ## Передумови
 
 - .NET 8 SDK
+- Node.js 22 (для робочого місця персоналу `web/staff`)
 - Docker Desktop (PostgreSQL 16 і поштова заглушка smtp4dev запускаються в контейнерах;
   інтеграційні тести теж запускають PostgreSQL у контейнері, див. «Тести»)
 
@@ -52,6 +54,11 @@ dotnet run --project src/Zatyshok.Api
 # 7. В іншому вікні — Worker: надсилає листи з черги в smtp4dev і виконує регламентні завдання.
 #    Пароль БД бере з тих самих user-secrets, що й API.
 dotnet run --project src/Zatyshok.Worker
+
+# 8. Ще в одному вікні — робоче місце персоналу (запити /api передає на API з кроку 6)
+cd web/staff
+npm ci
+npm run dev
 ```
 
 Після запуску:
@@ -59,6 +66,8 @@ dotnet run --project src/Zatyshok.Worker
 - Swagger: <http://localhost:5084/swagger>
 - Перевірка стану (включно з БД): <http://localhost:5084/health> → `Healthy`
 - Пошта розробника (smtp4dev): <http://localhost:8025> — листи, які надіслав Worker
+- Робоче місце персоналу: <http://localhost:5173> — вхід під будь-яким демо-користувачем персоналу
+  (див. «Демо-дані»); кожна роль бачить лише свої розділи
 
 ### Демо-дані
 
@@ -243,7 +252,7 @@ RR/CC — індекс номера/категорії від 00), послуг�
 | `GET` | `/housekeeping-tasks/{id}` | Картка завдання | покоївка, старша покоївка, менеджер | FR-28, FR-29 |
 | `GET` | `/housekeeping-tasks/housekeepers` | Покоївки готелю для призначення; `hotelId` | старша покоївка, менеджер | FR-28 |
 | `POST` | `/housekeeping-tasks` | Створити позапланове поточне чи генеральне прибирання | старша покоївка, менеджер | FR-27 |
-| `POST` | `/housekeeping-tasks/{id}/assign` | Призначити або перепризначити покоївку, доки прибирання не почалося | старша покоївка, менеджер | FR-28 |
+| `POST` | `/housekeeping-tasks/{id}/assign` | Призначити або перепризначити покоївку, доки завдання не виконане чи скасоване | старша покоївка, менеджер | FR-28 |
 | `POST` | `/housekeeping-tasks/{id}/start`, `/complete` | Почати / завершити прибирання: номер, що потребував прибирання, стає вільним | покоївка | FR-29 |
 | `POST` | `/housekeeping-tasks/{id}/cancel` | Скасувати непотрібне завдання | старша покоївка, менеджер | FR-28 |
 | `GET` | `/audit-logs` | Журнал аудиту; фільтри `from`, `to`, `userId`, `entityType`, `entityId`, `action`, `hotelId` | адміністратор, менеджер | FR-04 |
@@ -595,6 +604,13 @@ dotnet test
 
 ```bash
 dotnet test --filter "Category!=Integration"
+```
+
+Тести робочого місця персоналу (Vitest і Testing Library з підробленим API, без сервера):
+
+```bash
+cd web/staff
+npm test
 ```
 
 ## Ролі БД для розгортання

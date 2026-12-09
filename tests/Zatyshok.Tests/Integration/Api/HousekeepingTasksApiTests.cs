@@ -130,6 +130,27 @@ public class HousekeepingTasksApiTests(ApiFixture api) : IClassFixture<ApiFixtur
     }
 
     [Fact]
+    public async Task StartedTaskIsReassignedAndFinishedByTheNewHousekeeper()
+    {
+        // UC-15 A1: a task in progress goes to another housekeeper; it stays in progress and only she finishes it.
+        var hotel = await CreateHotelAsync();
+        var first = await CreateHousekeeperAsync(hotel, "Захворіла Покоївка");
+        var second = await CreateHousekeeperAsync(hotel, "Підмінна Покоївка");
+        var task = await CreateAssignedAsync(hotel.Rooms[0].Id, first.Id);
+        var firstClient = await api.SignInAsync(first.Email, Password);
+        await (await firstClient.PostAsync($"{Url}/{task.Id}/start", null)).AssertStatusAsync(HttpStatusCode.OK);
+
+        var reassigned = await (await api.Client.PostJsonAsync($"{Url}/{task.Id}/assign", new { assignedToUserId = second.Id })).ReadAsync<HousekeepingTaskResponse>();
+        var byFirst = await firstClient.PostAsync($"{Url}/{task.Id}/complete", null);
+        var secondClient = await api.SignInAsync(second.Email, Password);
+        var done = await (await secondClient.PostAsync($"{Url}/{task.Id}/complete", null)).ReadAsync<HousekeepingTaskResponse>();
+
+        Assert.Equal((HousekeepingTaskStatus.InProgress, second.Id), (reassigned.Status, reassigned.AssignedToUserId));
+        Assert.Equal(HttpStatusCode.NotFound, byFirst.StatusCode); // the task left her list (FR-28)
+        Assert.Equal(HousekeepingTaskStatus.Done, done.Status);
+    }
+
+    [Fact]
     public async Task OnlyRoutineAndDeepCleaningsArePlannedByHand()
     {
         var hotel = await CreateHotelAsync();
