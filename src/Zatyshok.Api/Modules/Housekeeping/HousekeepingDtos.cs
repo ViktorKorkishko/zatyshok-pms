@@ -2,6 +2,7 @@ using FluentValidation;
 using Zatyshok.Api.Common.Paging;
 using Zatyshok.Api.Common.Validation;
 using Zatyshok.Domain.Modules.Housekeeping;
+using Zatyshok.Domain.Modules.Housekeeping.Events;
 using Zatyshok.Infrastructure.Modules.Housekeeping;
 
 namespace Zatyshok.Api.Modules.Housekeeping;
@@ -214,6 +215,13 @@ public sealed class MaintenanceIssueResponse
     /// <summary>Що зроблено.</summary>
     public string? ResolutionNote { get; init; }
 
+    /// <summary>
+    /// Лише у відповіді на реєстрацію: ночі найближчих 30 днів, на які підтверджених бронювань категорії номера тепер
+    /// більше, ніж номерів, які можна продати (UC-16 А2); менеджерам готелю надіслано лист. Порожній, якщо нестачі
+    /// немає, і в усіх інших відповідях.
+    /// </summary>
+    public IReadOnlyList<ShortageNightResponse> Shortage { get; init; } = [];
+
     internal static MaintenanceIssueResponse From(FaultView view) => new()
     {
         Id = view.Issue.Id,
@@ -230,7 +238,26 @@ public sealed class MaintenanceIssueResponse
         ResolvedByName = view.ResolvedByName,
         ResolvedAtUtc = view.Issue.ResolvedAtUtc,
         ResolutionNote = view.Issue.ResolutionNote,
+        Shortage = (view.Shortage ?? []).Select(ShortageNightResponse.From).ToList(),
     };
+}
+
+/// <summary>Ніч, на яку бронювань категорії більше, ніж номерів (UC-16 А2).</summary>
+public sealed class ShortageNightResponse
+{
+    /// <summary>Ніч: дата її початку за календарем готелю.</summary>
+    /// <example>2026-12-12</example>
+    public DateOnly Night { get; init; }
+
+    /// <summary>Номерів категорії, які можна продати: діючі й не на ремонті.</summary>
+    /// <example>4</example>
+    public int Rooms { get; init; }
+
+    /// <summary>Підтверджених бронювань і проживань категорії на цю ніч.</summary>
+    /// <example>5</example>
+    public int Bookings { get; init; }
+
+    internal static ShortageNightResponse From(ShortageNight night) => new() { Night = night.Night, Rooms = night.Rooms, Bookings = night.Bookings };
 }
 
 /// <summary>Нова несправність (UC-16).</summary>

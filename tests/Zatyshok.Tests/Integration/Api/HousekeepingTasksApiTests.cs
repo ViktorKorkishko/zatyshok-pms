@@ -125,7 +125,7 @@ public class HousekeepingTasksApiTests(ApiFixture api) : IClassFixture<ApiFixtur
         Assert.Equal((HousekeepingTaskStatus.Assigned, second.Id), (reassigned.Status, reassigned.AssignedToUserId));
         Assert.Equal(["Update", "StatusChange", "Create"], entries.Select(e => e.Action.ToString()));
         Assert.All(entries, e => Assert.Equal(hotel.Hotel.Id, e.HotelId));
-        var assignee = entries[0].Changes!.Value.GetProperty("AssignedToUserId").EnumerateArray().Select(v => v.GetString()).ToArray();
+        var assignee = entries[0].Changes!.Value.GetProperty("AssignedToUserId").EnumerateArray().Select(v => v.GetString()).ToList();
         Assert.Equal([first.Id.ToString(), second.Id.ToString()], assignee);
     }
 

@@ -108,7 +108,7 @@ public class Room
         if (Status == RoomStatus.Occupied)
         {
             throw new InvalidTransitionException(
-                "Несправність у зайнятому номері записується в примітки номера; стан зміниться після виселення (UC-16 А1).");
+                "Несправність у зайнятому номері записується в примітки номера; стан зміниться після виселення.");
         }
 
         if (Status == RoomStatus.Reserved)
@@ -163,7 +163,7 @@ public class Room
     {
         if (Status == RoomStatus.Occupied)
         {
-            throw new DomainException("Зайнятий номер не можна деактивувати (UC-08 А2).");
+            throw new DomainException("Зайнятий номер не можна деактивувати: спершу виселіть гостя.");
         }
 
         IsActive = false;

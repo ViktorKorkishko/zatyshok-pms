@@ -8,7 +8,8 @@ namespace Zatyshok.Infrastructure.Modules.Notifications;
 /// </summary>
 internal static class AccountLetterText
 {
-    private const string Footer = "Лист надіслано автоматично, відповідати на нього не потрібно.\nМережа готелів «Затишок»";
+    /// <summary>The end of every letter of the system.</summary>
+    internal const string Footer = "Лист надіслано автоматично, відповідати на нього не потрібно.\nМережа готелів «Затишок»";
 
     public static Letter EmailConfirmation(GuestRegistered registered, string link) => new(
         "Підтвердьте електронну пошту – Затишок",

@@ -19,7 +19,7 @@ public class RetentionJobsTests(WorkerFixture worker) : IClassFixture<WorkerFixt
     [Fact]
     public void WorkerHasTheJobsOfTheModules()
         => Assert.Equal(
-            ["audit-retention", "unconfirmed-accounts", "no-shows", "outbox-retention"],
+            ["audit-retention", "unconfirmed-accounts", "expired-tokens", "no-shows", "outbox-retention"],
             worker.Services.GetRequiredService<ScheduledJobRunner>().Jobs.Select(j => j.Name));
 
     [Fact]

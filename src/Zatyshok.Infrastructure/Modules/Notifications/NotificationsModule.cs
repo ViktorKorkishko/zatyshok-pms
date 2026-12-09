@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Bookings.Events;
+using Zatyshok.Domain.Modules.Housekeeping.Events;
 using Zatyshok.Domain.Modules.Identity.Events;
 using Zatyshok.Domain.Modules.Notifications.Contracts;
 using Zatyshok.Infrastructure.Modules.Notifications.Sending;
@@ -30,6 +31,9 @@ public static class NotificationsModule
         services.AddScoped<IDomainEventHandler<GuestRegistered>>(s => s.GetRequiredService<AccountLetters>());
         services.AddScoped<IDomainEventHandler<PasswordResetRequested>>(s => s.GetRequiredService<AccountLetters>());
         services.AddScoped<IDomainEventHandler<TemporaryPasswordIssued>>(s => s.GetRequiredService<AccountLetters>());
+
+        // UC-16 A2: the managers learn that a fault left bookings without a room.
+        services.AddScoped<IDomainEventHandler<RoomShortageFound>, ShortageLetters>();
 
         // The delivery of the letters about a booking for its card (UC-20, UC-22 A1).
         services.AddScoped<ILetterLog, LetterLog>();

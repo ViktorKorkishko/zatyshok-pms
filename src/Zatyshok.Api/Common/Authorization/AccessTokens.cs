@@ -15,7 +15,10 @@ public sealed record AccessTokenSubject(Guid UserId, string Role, Guid? HotelId,
 /// </summary>
 public sealed class AccessTokens(IOptions<JwtSettings> settings, TimeProvider clock)
 {
-    /// <summary>Lifetime of an access token (NFR-07): the longest time a blocked user keeps working.</summary>
+    /// <summary>
+    /// Lifetime of an access token (NFR-07). A token of an ended session stops working at once (the session check of
+    /// AuthenticationSetup); a new role or hotel reaches the token at its next refresh, at the latest after this time.
+    /// </summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
     private readonly JsonWebTokenHandler _handler = new();

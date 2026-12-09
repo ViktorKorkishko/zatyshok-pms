@@ -96,13 +96,17 @@ public class AccessApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task TokenOfAnotherKeyAnExpiredOneAndAGarbledOneAreRejected()
+    public async Task TokenOfAnotherKeyAnExpiredOneAGarbledOneAndOneWithoutASessionAreRejected()
     {
-        var anotherKey = Token("another-signing-key-that-nobody-configured-0123456789", DateTime.UtcNow.AddMinutes(10));
-        var expired = Token(DevelopmentKey, DateTime.UtcNow.AddMinutes(-5));
-        var valid = Token(DevelopmentKey, DateTime.UtcNow.AddMinutes(10));
+        // The tokens below carry the session of a real sign-in; a well-signed token of a made-up session is refused.
+        var session = await LoginAsync("reservations@zatyshok.ua", DevelopmentDataSeeder.DemoPassword);
+        var sessionId = new JsonWebTokenHandler().ReadJsonWebToken(session.AccessToken).GetClaim("sid").Value;
+        var anotherKey = Token("another-signing-key-that-nobody-configured-0123456789", DateTime.UtcNow.AddMinutes(10), sessionId);
+        var expired = Token(DevelopmentKey, DateTime.UtcNow.AddMinutes(-5), sessionId);
+        var withoutSession = Token(DevelopmentKey, DateTime.UtcNow.AddMinutes(10), Guid.NewGuid().ToString());
+        var valid = Token(DevelopmentKey, DateTime.UtcNow.AddMinutes(10), sessionId);
 
-        foreach (var token in new[] { anotherKey, expired, "not.a.token" })
+        foreach (var token in new[] { anotherKey, expired, "not.a.token", withoutSession })
         {
             await Problem.ReadAsync(await WithToken(token).GetAsync("/api/v1/bookings"), HttpStatusCode.Unauthorized);
         }
@@ -140,12 +144,13 @@ public class AccessApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     // A token of the reservation agent, as the API would issue it, but with the given key and end.
-    private static string Token(string key, DateTime expires)
+    private static string Token(string key, DateTime expires, string sessionId)
         => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = "zatyshok",
             Audience = "zatyshok",
-            Subject = new ClaimsIdentity([new Claim("sub", TestAuthentication.UserId.ToString()), new Claim("role", RoleCodes.ReservationAgent)]),
+            Subject = new ClaimsIdentity(
+                [new Claim("sub", TestAuthentication.UserId.ToString()), new Claim("role", RoleCodes.ReservationAgent), new Claim("sid", sessionId)]),
             NotBefore = expires.AddMinutes(-20),
             IssuedAt = expires.AddMinutes(-20),
             Expires = expires,

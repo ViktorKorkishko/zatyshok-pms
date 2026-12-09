@@ -32,6 +32,11 @@ public sealed record CategoryOffer(
     IReadOnlyList<NightOffer> Nights,
     decimal TotalPrice);
 
+/// <summary>A night on which a pair «hotel – category» has more bookings that take a room than rooms to sell (UC-16 A2).</summary>
+/// <param name="Rooms">The rooms of the category that may be sold: active and not out of order.</param>
+/// <param name="Bookings">The confirmed and checked-in bookings that include the night.</param>
+public sealed record NightShortage(DateOnly Night, int Rooms, int Bookings);
+
 /// <summary>A hotel of the search with the categories it offers for the stay.</summary>
 public sealed record HotelOffers(Guid HotelId, string Name, string City, string Address, IReadOnlyList<CategoryOffer> Categories);
 
@@ -50,4 +55,12 @@ public interface IAvailabilityService
     /// <exception cref="NotFoundException">The hotel or the category does not exist.</exception>
     /// <exception cref="DomainException">The hotel or the category is deactivated.</exception>
     Task<IReadOnlyList<HotelOffers>> SearchAsync(AvailabilitySearch search, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The nights from the current date of the hotel and <paramref name="nights"/> nights on, on which the pair has
+    /// more bookings that take a room than rooms to sell, in date order: a room left the availability after the
+    /// bookings were made (UC-16 A2). Empty when every booking still has a room.
+    /// </summary>
+    /// <exception cref="NotFoundException">The hotel does not exist.</exception>
+    Task<IReadOnlyList<NightShortage>> FindShortagesAsync(Guid hotelId, Guid roomCategoryId, int nights, CancellationToken cancellationToken);
 }

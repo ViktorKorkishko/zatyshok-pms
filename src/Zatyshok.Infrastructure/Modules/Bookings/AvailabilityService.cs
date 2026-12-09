@@ -67,6 +67,22 @@ internal sealed class AvailabilityService(ZatyshokDbContext db, IRoomCatalog cat
             .ToList();
     }
 
+    public async Task<IReadOnlyList<NightShortage>> FindShortagesAsync(
+        Guid hotelId, Guid roomCategoryId, int nights, CancellationToken cancellationToken)
+    {
+        var hotel = await catalog.FindHotelAsync(hotelId, cancellationToken) ?? throw new NotFoundException("Готель не знайдено.");
+        var from = hotel.Today;
+        var to = from.AddDays(nights);
+        var rooms = (await inventory.GetSellableRoomsAsync([hotelId], [roomCategoryId], cancellationToken)).SingleOrDefault()?.Count ?? 0;
+        var booked = await BookedRooms.CountPerNightAsync(db, [hotelId], [roomCategoryId], from, to, cancellationToken);
+
+        return (booked.GetValueOrDefault((hotelId, roomCategoryId)) ?? NoBookings)
+            .Where(night => night.Value > rooms)
+            .OrderBy(night => night.Key)
+            .Select(night => new NightShortage(night.Key, rooms, night.Value))
+            .ToList();
+    }
+
     private async Task<IReadOnlyList<HotelInfo>> FindHotelsAsync(AvailabilitySearch search, CancellationToken cancellationToken)
     {
         if (search.HotelId is { } hotelId)

@@ -1,4 +1,5 @@
 using Zatyshok.Domain.Common;
+using Zatyshok.Domain.Modules.Housekeeping.Events;
 
 namespace Zatyshok.Domain.Modules.Housekeeping;
 
@@ -7,8 +8,10 @@ namespace Zatyshok.Domain.Modules.Housekeeping;
 /// OutOfOrder exactly while it has an open fault, and the maintenance issue service changes both in one
 /// transaction (<c>Room.MarkOutOfOrder</c> / <c>Room.ReturnToService</c>).
 /// </summary>
-public class MaintenanceIssue
+public class MaintenanceIssue : IHasDomainEvents
 {
+    private readonly List<IDomainEvent> _domainEvents = new();
+
     // For EF Core.
     private MaintenanceIssue()
     {
@@ -51,6 +54,28 @@ public class MaintenanceIssue
     public string? ResolutionNote { get; private set; }
 
     public bool IsOpen => ResolvedAtUtc is null;
+
+    /// <summary>
+    /// The room of the fault has left the availability, and on the <paramref name="nights"/> its category has more
+    /// bookings than rooms (UC-16 A2): the managers of the hotel are warned.
+    /// </summary>
+    public void WarnOfShortage(
+        Guid hotelId, string hotelName, string roomCategoryName, string roomNumber, IReadOnlyList<ShortageNight> nights, DateTime nowUtc)
+    {
+        if (nights.Count == 0)
+        {
+            throw new ArgumentException("A shortage has at least one night.", nameof(nights));
+        }
+
+        _domainEvents.Add(new RoomShortageFound(Id, hotelId, hotelName, roomCategoryName, roomNumber, Description, nights, nowUtc));
+    }
+
+    public IReadOnlyList<IDomainEvent> TakeDomainEvents()
+    {
+        var events = _domainEvents.ToList();
+        _domainEvents.Clear();
+        return events;
+    }
 
     /// <summary>Open → resolved: the room returns to service (OutOfOrder → Dirty) and gets a deep cleaning task.</summary>
     public void Resolve(Guid resolvedByUserId, string? resolutionNote, DateTime nowUtc)

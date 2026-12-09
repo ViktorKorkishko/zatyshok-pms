@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Audit.Contracts;
 using Zatyshok.Domain.Modules.Identity;
+using Zatyshok.Domain.Modules.Identity.Contracts;
 using Zatyshok.Infrastructure.Persistence;
 
 namespace Zatyshok.Infrastructure.Modules.Identity;
@@ -34,7 +35,7 @@ public class AuthService(
     PasswordHasher hasher,
     TimeProvider clock,
     IAuditTrail audit,
-    ILogger<AuthService> logger)
+    ILogger<AuthService> logger) : ISessionCheck
 {
     public const string WrongCredentials = "Неправильна електронна пошта або пароль.";
 
@@ -163,6 +164,14 @@ public class AuthService(
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return session;
+    }
+
+    /// <inheritdoc cref="ISessionCheck.IsActiveAsync"/>
+    public Task<bool> IsActiveAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        return db.RefreshTokens.AnyAsync(
+            t => t.SessionId == sessionId && t.RevokedAtUtc == null && t.SessionExpiresAtUtc > now, cancellationToken);
     }
 
     /// <summary>Ends the session of the token (logout). An unknown or ended token is not an error.</summary>

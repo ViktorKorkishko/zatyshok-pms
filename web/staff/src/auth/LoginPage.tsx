@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { api, unwrap } from '../api/client'
 import { ApiError, fieldError } from '../api/errors'
 import { ErrorAlert, Field, Notice } from '../ui/controls'
@@ -55,6 +55,7 @@ export function LoginPage() {
         <h1>Робоче місце персоналу</h1>
         {endReason === 'expired' ? <Notice tone="warning">Сесія завершилася. Увійдіть знову.</Notice> : null}
         {endReason === 'signedOut' ? <Notice>Ви вийшли з системи.</Notice> : null}
+        {endReason === 'passwordReset' ? <Notice>Пароль змінено. Увійдіть з новим паролем.</Notice> : null}
         <ErrorAlert error={fieldError(login.error, 'email') || fieldError(login.error, 'password') ? null : login.error} />
         <Field label="Електронна пошта" error={fieldError(login.error, 'email')}>
           {(props) => <input {...props} name="email" type="email" autoComplete="username" autoFocus required />}
@@ -66,7 +67,7 @@ export function LoginPage() {
           {login.isPending ? 'Вхід…' : 'Увійти'}
         </button>
         <p className="muted small">
-          Немає облікового запису або забули пароль? Зверніться до адміністратора системи.
+          <Link to="/forgot-password">Забули пароль?</Link> Немає облікового запису — зверніться до адміністратора системи.
         </p>
       </form>
     </main>
