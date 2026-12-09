@@ -22,7 +22,10 @@ builder.Services
         // FluentValidation validators run before every action (400 on errors).
         options.Filters.Add<ValidationFilter>();
 
-        // Expected exceptions of the services: 404, 403, 409.
+        // The role of the user for every action (FR-02, NFR-08): 401 without a token, 403 for another role.
+        options.Filters.Add<AllowedRolesFilter>();
+
+        // Expected exceptions of the services: 401, 404, 403, 409.
         options.Filters.Add<KnownExceptionFilter>();
 
         // Required fields are checked by the validators with Ukrainian messages; without this MVC
@@ -55,8 +58,8 @@ builder.Services.AddZatyshokSwagger();
 
 builder.Services.AddZatyshokInfrastructure(builder.Configuration);
 
-// Hotel scope of the request (FR-02); the whole network until sign-in is added.
-builder.Services.AddScoped<IHotelScope, WholeNetworkScope>();
+// JWT sign-in, the current user and the hotel scope of the request (FR-01, FR-02).
+builder.Services.AddZatyshokAuthentication(builder.Configuration);
 
 // GET /health returns Healthy only when the database answers (NFR-19).
 builder.Services.AddHealthChecks().AddDbContextCheck<ZatyshokDbContext>("database");
@@ -85,6 +88,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

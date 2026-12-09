@@ -14,4 +14,16 @@ public static class LetterTypes
 
     /// <summary>Type of the related entity of a booking letter: the card of the booking finds its letters by it (UC-22 A1).</summary>
     public const string BookingEntity = "Booking";
+
+    /// <summary>The link that confirms the email of a guest registered on the portal (UC-01 step 3).</summary>
+    public const string EmailConfirmation = nameof(EmailConfirmation);
+
+    /// <summary>The one-time link that sets a new password (UC-03 step 2).</summary>
+    public const string PasswordReset = nameof(PasswordReset);
+
+    /// <summary>The temporary password of a new staff account or after a reset by the administrator (UC-10).</summary>
+    public const string TemporaryPassword = nameof(TemporaryPassword);
+
+    /// <summary>Type of the related entity of an account letter.</summary>
+    public const string UserEntity = "User";
 }

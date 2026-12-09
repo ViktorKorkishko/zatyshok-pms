@@ -31,6 +31,12 @@ public interface IGuestDirectory
     /// </summary>
     Task<IReadOnlyList<Guid>> FindGuestIdsByLastNameAsync(string lastName, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The id of the profile linked to a portal account (UC-01), or null when the account has none: the guest's own
+    /// bookings belong to it (FR-11, FR-18).
+    /// </summary>
+    Task<Guid?> FindGuestIdByUserAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>The corporate client, active or not, or null when there is no such client.</summary>
     Task<CorporateClientInfo?> FindCorporateClientAsync(Guid corporateClientId, CancellationToken cancellationToken);
 }

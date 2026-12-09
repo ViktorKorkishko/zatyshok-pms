@@ -5,6 +5,7 @@ using Zatyshok.Domain.Modules.Guests;
 using Zatyshok.Domain.Modules.Identity;
 using Zatyshok.Domain.Modules.Identity.Contracts;
 using Zatyshok.Domain.Modules.Rooms;
+using Zatyshok.Infrastructure.Modules.Identity;
 
 namespace Zatyshok.Infrastructure.Persistence;
 
@@ -25,10 +26,10 @@ namespace Zatyshok.Infrastructure.Persistence;
 public static class DevelopmentDataSeeder
 {
     /// <summary>
-    /// Placeholder for Users.PasswordHash until password hashing is added. It is not a valid
-    /// hash of any password, so no seeded account can sign in yet.
+    /// Password of every demo account (README, «Демо-дані»). Development data only: the seed does not run in
+    /// other environments.
     /// </summary>
-    public const string UnusablePasswordHash = "!unusable: password hashing is not implemented yet";
+    public const string DemoPassword = "Zatyshok2026!";
 
     // Internal, like the id helpers below, so that the API tests can refer to the seeded rows.
     internal static readonly Guid StandardId = Guid.Parse("11111111-1111-1111-1111-111111111101");
@@ -206,15 +207,19 @@ public static class DevelopmentDataSeeder
         var roleIds = await db.Roles.ToDictionaryAsync(r => r.Code, r => r.Id, cancellationToken);
         var now = DateTime.UtcNow;
 
+        // One Argon2id hash for all demo accounts: hashing takes tens of milliseconds by design (NFR-07),
+        // and the accounts share the password anyway.
+        var passwordHash = new PasswordHasher().Hash(DemoPassword);
+
         // A guest registered on the portal who has already confirmed the email (UC-01).
-        var guestUser = User.RegisterGuest("ivan.petrenko@example.com", UnusablePasswordHash, roleIds[RoleCodes.Guest], now);
+        var guestUser = User.RegisterGuest("ivan.petrenko@example.com", passwordHash, roleIds[RoleCodes.Guest], now);
         guestUser.Id = UserId(1);
         guestUser.ConfirmEmail();
 
         // Creates a staff account with a fixed id.
         User Staff(int number, string email, string fullName, string roleCode, Guid? hotelId)
         {
-            var user = User.CreateStaff(email, UnusablePasswordHash, fullName, roleIds[roleCode], hotelId, now);
+            var user = User.CreateStaff(email, passwordHash, fullName, roleIds[roleCode], hotelId, now);
             user.Id = UserId(number);
 
             // Demo accounts are not asked to change the password at the first login.

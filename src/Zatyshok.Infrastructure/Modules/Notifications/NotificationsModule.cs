@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Bookings.Events;
+using Zatyshok.Domain.Modules.Identity.Events;
 
 namespace Zatyshok.Infrastructure.Modules.Notifications;
 
@@ -9,11 +11,19 @@ public static class NotificationsModule
 {
     public static IServiceCollection AddNotificationsModule(this IServiceCollection services)
     {
+        // Read when the first account letter is queued, so a host without account letters needs no addresses.
+        services.AddSingleton(s => ClientLinks.From(s.GetRequiredService<IConfiguration>()));
+
         // Scoped, as the dispatcher resolves the handlers from the scope of the request and its DbContext.
         services.AddScoped<BookingLetters>();
         services.AddScoped<IDomainEventHandler<BookingConfirmed>>(s => s.GetRequiredService<BookingLetters>());
         services.AddScoped<IDomainEventHandler<BookingChanged>>(s => s.GetRequiredService<BookingLetters>());
         services.AddScoped<IDomainEventHandler<BookingCancelled>>(s => s.GetRequiredService<BookingLetters>());
+
+        services.AddScoped<AccountLetters>();
+        services.AddScoped<IDomainEventHandler<GuestRegistered>>(s => s.GetRequiredService<AccountLetters>());
+        services.AddScoped<IDomainEventHandler<PasswordResetRequested>>(s => s.GetRequiredService<AccountLetters>());
+        services.AddScoped<IDomainEventHandler<TemporaryPasswordIssued>>(s => s.GetRequiredService<AccountLetters>());
         return services;
     }
 }

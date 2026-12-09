@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Zatyshok.Domain.Modules.Audit;
+using Zatyshok.Domain.Modules.Audit.Contracts;
 using Zatyshok.Infrastructure.Persistence;
 
 namespace Zatyshok.Infrastructure.Modules.Audit;

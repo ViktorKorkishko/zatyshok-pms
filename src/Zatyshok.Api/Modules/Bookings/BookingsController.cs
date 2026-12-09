@@ -11,9 +11,9 @@ namespace Zatyshok.Api.Modules.Bookings;
 /// бронювання іншого готелю — 404, явно вказаний інший готель — 403.
 /// </summary>
 /// <remarks>
-/// The guest's own bookings on the portal (FR-11, FR-14, FR-15 for the guest) get endpoints of their own with
-/// sign-in: the guest is the signed-in user, not a value of the request. Until sign-in the history records have no
-/// author (null, shown as the system).
+/// The guest's own bookings on the portal (FR-11, FR-14, FR-15 for the guest) are in <see cref="MyBookingsController"/>:
+/// the guest is the signed-in user, not a value of the request. The author of the history records is the
+/// signed-in operator.
 /// </remarks>
 [ApiController]
 [Route("api/v1/bookings")]

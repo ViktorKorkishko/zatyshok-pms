@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Zatyshok.Domain.Modules.Audit.Contracts;
+using Zatyshok.Domain.Modules.Rooms;
 using Zatyshok.Domain.Modules.Rooms.Contracts;
 
 namespace Zatyshok.Infrastructure.Modules.Rooms;
@@ -22,6 +24,9 @@ public static class RoomsModule
         // Contracts of table 9.6: other modules see the rooms only through these interfaces.
         services.AddScoped<IRoomInventory, RoomInventory>();
         services.AddScoped<IRoomCatalog, RoomCatalog>();
+
+        // FR-04: rooms are created, changed, put out of order and deleted with an entry in the audit log.
+        services.AddSingleton(AuditedEntity.Of<Room>(r => r.HotelId));
         return services;
     }
 }

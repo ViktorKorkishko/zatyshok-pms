@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Zatyshok.Domain.Modules.Audit.Contracts;
+using Zatyshok.Domain.Modules.Bookings;
 using Zatyshok.Domain.Modules.Bookings.Contracts;
 
 namespace Zatyshok.Infrastructure.Modules.Bookings;
@@ -11,6 +13,12 @@ public static class BookingsModule
         // Scoped: one ZatyshokDbContext per request, shared by the services of the request.
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<BookingService>();
+
+        // FR-04: every change of a booking goes to the audit log; the wishes are the guest's personal data (NFR-09).
+        services.AddSingleton(AuditedEntity.Of<Booking>(
+            b => b.HotelId,
+            personalFields: [nameof(Booking.Wishes)],
+            skippedFields: [nameof(Booking.UpdatedAtUtc)]));
         return services;
     }
 }

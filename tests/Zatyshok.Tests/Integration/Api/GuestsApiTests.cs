@@ -162,6 +162,34 @@ public class GuestsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal("Профіль гостя не знайдено.", problem.Detail);
     }
 
+    [Fact]
+    public async Task OnlyTheReceptionAndTheManagerSeeAndSetDocuments()
+    {
+        var guest = await (await api.Client.PostJsonAsync(Url, new
+        {
+            lastName = UniqueLastName(), firstName = "Олег", phone = "+380671112233", documentType = "Passport", documentNumber = "КВ123456",
+        })).ReadAsync<GuestResponse>(HttpStatusCode.Created);
+        var agent = await api.SignInAsync("reservations@zatyshok.ua");
+        var receptionist = await api.SignInAsync("receptionist@zatyshok.ua");
+
+        var seenByAgent = await (await agent.GetAsync($"{Url}/{guest.Id}")).ReadAsync<GuestResponse>();
+        var seenByReception = await (await receptionist.GetAsync($"{Url}/{guest.Id}")).ReadAsync<GuestResponse>();
+        Assert.Equal((null, null, true), (seenByAgent.DocumentType, seenByAgent.DocumentNumber, seenByAgent.HasDocument));
+        Assert.Equal("КВ123456", seenByReception.DocumentNumber);
+
+        // The agent may not search by a document or set one; a change by the agent keeps the document (NFR-09).
+        var search = await Problem.ReadAsync(await agent.GetAsync($"{Url}?documentNumber=КВ123456"), HttpStatusCode.Forbidden);
+        Assert.Equal("Документні дані гостя доступні лише оператору рецепції і менеджеру готелю (NFR-09).", search.Detail);
+        await Problem.ReadAsync(
+            await agent.PutJsonAsync($"{Url}/{guest.Id}", new { lastName = guest.LastName, firstName = "Олег", phone = "+380671112233", documentType = "IdCard", documentNumber = "001" }),
+            HttpStatusCode.Forbidden);
+        await (await agent.PutJsonAsync($"{Url}/{guest.Id}", new { lastName = guest.LastName, firstName = "Олексій", phone = "+380671112233" }))
+            .ReadAsync<GuestResponse>();
+
+        var after = await (await receptionist.GetAsync($"{Url}/{guest.Id}")).ReadAsync<GuestResponse>();
+        Assert.Equal(("Олексій", DocumentType.Passport, "КВ123456"), (after.FirstName, after.DocumentType, after.DocumentNumber));
+    }
+
     private async Task<GuestResponse> CreateAsync(string lastName, string firstName, string? phone = "+380671234567", string? email = null, string? preferences = null)
         => await (await api.Client.PostJsonAsync(Url, new { lastName, firstName, phone, email, preferences }))
             .ReadAsync<GuestResponse>(HttpStatusCode.Created);

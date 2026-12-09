@@ -74,7 +74,7 @@ public class DomainEventDispatcherTests(PostgresDatabaseFixture database) : ICla
         var services = new ServiceCollection();
         services.AddDbContext<ZatyshokDbContext>((scope, options) => options
             .UseZatyshokNpgsql(database.ConnectionString)
-            .AddDomainEventDispatcher(scope));
+            .AddSaveInterceptors(scope));
         addHandlers(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }

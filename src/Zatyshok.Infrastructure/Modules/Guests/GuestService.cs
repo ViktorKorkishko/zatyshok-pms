@@ -91,7 +91,10 @@ public class GuestService(ZatyshokDbContext db, TimeProvider time, ILogger<Guest
     }
 
     /// <summary>Replaces the editable fields of the profile; an anonymized profile is not changed (UC-09).</summary>
-    public async Task<Guest> UpdateAsync(Guid id, GuestData data, CancellationToken cancellationToken)
+    /// <param name="keepDocument">
+    /// Keep the document of the profile instead of the one of <paramref name="data"/>: the user may not see it (NFR-09).
+    /// </param>
+    public async Task<Guest> UpdateAsync(Guid id, GuestData data, CancellationToken cancellationToken, bool keepDocument = false)
     {
         var guest = await db.Guests.SingleOrDefaultAsync(g => g.Id == id, cancellationToken) ?? throw NotFound();
         if (guest.AnonymizedAtUtc is not null)
@@ -99,7 +102,7 @@ public class GuestService(ZatyshokDbContext db, TimeProvider time, ILogger<Guest
             throw new DomainException("Профіль гостя знеособлено: його дані не змінюються.");
         }
 
-        Apply(guest, data);
+        Apply(guest, keepDocument ? data with { DocumentType = guest.DocumentType, DocumentNumber = guest.DocumentNumber } : data);
         guest.UpdatedAtUtc = Now();
         await db.SaveChangesAsync(cancellationToken);
 

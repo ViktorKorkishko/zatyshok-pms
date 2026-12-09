@@ -61,6 +61,9 @@ public sealed class GuestRequest
     /// <example>Просить рахунок на компанію.</example>
     public string? StaffNotes { get; init; }
 
+    /// <summary>The request carries document data (NFR-09).</summary>
+    internal bool HasDocument => DocumentType is not null || !string.IsNullOrWhiteSpace(DocumentNumber);
+
     internal GuestData ToData() => new(
         LastName, FirstName, MiddleName, BirthDate, Citizenship, DocumentType, DocumentNumber, Phone, Email, Preferences, StaffNotes);
 }
@@ -137,7 +140,9 @@ public sealed class GuestResponse
     /// <summary>Коли профіль востаннє змінено, UTC.</summary>
     public DateTime? UpdatedAtUtc { get; init; }
 
-    internal static GuestResponse From(Guest guest) => new()
+    /// <param name="guest">The profile.</param>
+    /// <param name="withDocument">The user may see the document (NFR-09); otherwise its fields are null, HasDocument stays.</param>
+    internal static GuestResponse From(Guest guest, bool withDocument = true) => new()
     {
         Id = guest.Id,
         LastName = guest.LastName,
@@ -146,8 +151,8 @@ public sealed class GuestResponse
         FullName = string.Join(' ', new[] { guest.LastName, guest.FirstName, guest.MiddleName }.Where(p => !string.IsNullOrWhiteSpace(p))),
         BirthDate = guest.BirthDate,
         Citizenship = guest.Citizenship,
-        DocumentType = guest.DocumentType,
-        DocumentNumber = guest.DocumentNumber,
+        DocumentType = withDocument ? guest.DocumentType : null,
+        DocumentNumber = withDocument ? guest.DocumentNumber : null,
         Phone = guest.Phone,
         Email = guest.Email,
         Preferences = guest.Preferences,
