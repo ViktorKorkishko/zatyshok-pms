@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Rooms;
 using Zatyshok.Domain.Modules.Rooms.Contracts;
 using Zatyshok.Infrastructure.Persistence;
@@ -8,10 +9,30 @@ namespace Zatyshok.Infrastructure.Modules.Rooms;
 /// <summary>Hotels, categories and night prices for other modules (<see cref="IRoomCatalog"/>, table 9.6).</summary>
 internal sealed class RoomCatalog(ZatyshokDbContext db, TimeProvider time) : IRoomCatalog
 {
+    public async Task<ServiceInfo?> FindServiceAsync(Guid serviceId, CancellationToken cancellationToken)
+        => await db.Services.AsNoTracking()
+            .Where(s => s.Id == serviceId)
+            .Select(s => new ServiceInfo(s.Id, s.Name, s.Price, s.IsActive))
+            .SingleOrDefaultAsync(cancellationToken);
+
     public async Task<HotelInfo?> FindHotelAsync(Guid hotelId, CancellationToken cancellationToken)
     {
         var hotel = await db.Hotels.AsNoTracking().SingleOrDefaultAsync(h => h.Id == hotelId, cancellationToken);
         return hotel is null ? null : ToInfo(hotel);
+    }
+
+    public async Task<IReadOnlyList<HotelInfo>> GetHotelsAsync(IReadOnlyCollection<Guid> hotelIds, CancellationToken cancellationToken)
+    {
+        var ids = hotelIds.Distinct().ToArray();
+        var hotels = await db.Hotels.AsNoTracking().Where(h => ids.Contains(h.Id)).ToListAsync(cancellationToken);
+        return hotels.Select(ToInfo).ToList();
+    }
+
+    public async Task<DateTime> GetFreeCancellationUntilUtcAsync(Guid hotelId, DateOnly checkIn, CancellationToken cancellationToken)
+    {
+        var hotel = await db.Hotels.AsNoTracking().SingleOrDefaultAsync(h => h.Id == hotelId, cancellationToken)
+            ?? throw new NotFoundException("Готель не знайдено.");
+        return hotel.GetFreeCancellationUntilUtc(checkIn);
     }
 
     public async Task<IReadOnlyList<HotelInfo>> FindActiveHotelsInCityAsync(string city, CancellationToken cancellationToken)
@@ -57,6 +78,15 @@ internal sealed class RoomCatalog(ZatyshokDbContext db, TimeProvider time) : IRo
             .ToList();
     }
 
-    private HotelInfo ToInfo(Hotel hotel)
-        => new(hotel.Id, hotel.Name, hotel.City, hotel.Address, hotel.IsActive, hotel.GetLocalDate(time.GetUtcNow().UtcDateTime));
+    private HotelInfo ToInfo(Hotel hotel) => new(
+        hotel.Id,
+        hotel.Name,
+        hotel.City,
+        hotel.Address,
+        hotel.IsActive,
+        hotel.GetLocalDate(time.GetUtcNow().UtcDateTime),
+        hotel.TimeZoneId,
+        hotel.Phone,
+        hotel.Email,
+        hotel.CheckInTime);
 }

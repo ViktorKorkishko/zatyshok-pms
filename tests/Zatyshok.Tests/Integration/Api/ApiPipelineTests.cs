@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Zatyshok.Api.Common.Errors;
+using Zatyshok.Infrastructure;
 
 namespace Zatyshok.Tests.Integration.Api;
 
@@ -52,6 +53,18 @@ public class ApiPipelineTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task SwaggerDocumentCarriesTheVersionOfTheRelease()
+    {
+        var response = await api.Client.GetAsync("/swagger/v1/swagger.json");
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        var version = document.RootElement.GetProperty("info").GetProperty("version").GetString();
+
+        Assert.Equal(ReleaseInfo.Version, version);
+        Assert.Matches(@"^\d+\.\d+\.\d+$", version);
+    }
+
+    [Fact]
     public async Task SwaggerDescribesEveryEndpointWithItsRolesMediaTypesAndExamples()
     {
         var response = await api.Client.GetAsync("/swagger/v1/swagger.json");
@@ -68,11 +81,18 @@ public class ApiPipelineTests(ApiFixture api) : IClassFixture<ApiFixture>
             .SelectMany(t => t.GetMethods())
             .Count(m => m.GetCustomAttributes(typeof(HttpMethodAttribute), inherit: true).Length > 0);
         Assert.Equal(actions, operations.Count);
-        Assert.Contains(operations, o => o.Name == "POST /api/v1/rooms/{id}/out-of-order");
+        Assert.Contains(operations, o => o.Name == "POST /api/v1/maintenance-issues/{id}/resolve");
+        Assert.Equal("bearer", document.RootElement.GetProperty("components").GetProperty("securitySchemes").GetProperty("Bearer").GetProperty("scheme").GetString());
         foreach (var (name, operation) in operations)
         {
             Assert.False(string.IsNullOrWhiteSpace(operation.GetProperty("summary").GetString()), $"{name}: no summary");
-            Assert.Contains("**Ролі (поки не перевіряються):**", operation.GetProperty("description").GetString());
+            var description = operation.GetProperty("description").GetString()!;
+            Assert.Contains("**Ролі:**", description);
+
+            // An endpoint that needs sign-in asks for the bearer token and describes 401 and 403 (AllowedRolesFilter).
+            var isPublic = description.Contains("**Ролі:** усі, без входу.");
+            Assert.Equal(!isPublic, operation.TryGetProperty("security", out _));
+            Assert.True(isPublic || operation.GetProperty("responses").TryGetProperty("401", out _), $"{name}: no 401");
 
             // "Try it out" starts with the id of a seeded record, except for DELETE, which would remove it.
             if (operation.TryGetProperty("parameters", out var parameters)
@@ -99,6 +119,37 @@ public class ApiPipelineTests(ApiFixture api) : IClassFixture<ApiFixture>
                 }
             }
         }
+    }
+
+    [Fact]
+    public async Task SwaggerMarksEveryFieldOfAResponseAsRequiredAndKeepsNullableOnes()
+    {
+        var response = await api.Client.GetAsync("/swagger/v1/swagger.json");
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+
+        // The API writes every field of a response, so the client generated from the document may rely on them.
+        var responses = schemas.EnumerateObject().Where(s => s.Name.EndsWith("Response", StringComparison.Ordinal)).ToList();
+        Assert.Contains(responses, s => s.Name == "BookingResponse");
+        Assert.Contains(responses, s => s.Name == "BookingSummaryResponsePagedResponse");
+        foreach (var schema in responses)
+        {
+            var properties = schema.Value.GetProperty("properties").EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal);
+            var required = schema.Value.GetProperty("required").EnumerateArray().Select(r => r.GetString()!).Order(StringComparer.Ordinal);
+            Assert.Equal(properties, required);
+        }
+
+        var booking = schemas.GetProperty("BookingResponse").GetProperty("properties");
+        Assert.False(booking.GetProperty("id").TryGetProperty("nullable", out _));
+        Assert.True(booking.GetProperty("roomId").GetProperty("nullable").GetBoolean());
+
+        // A nullable enum or DTO keeps null: a guest may have no document yet, an arrival no invoice.
+        Assert.True(schemas.GetProperty("GuestResponse").GetProperty("properties").GetProperty("documentType").GetProperty("nullable").GetBoolean());
+        Assert.True(schemas.GetProperty("StayResponse").GetProperty("properties").GetProperty("invoice").GetProperty("nullable").GetBoolean());
+
+        // A request keeps optional fields: CheckOutRequest works without a body.
+        Assert.False(schemas.GetProperty("CheckOutRequest").TryGetProperty("required", out _));
     }
 
     [Theory]

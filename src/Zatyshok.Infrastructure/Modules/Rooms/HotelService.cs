@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zatyshok.Domain.Common;
 using Zatyshok.Domain.Modules.Rooms;
+using Zatyshok.Infrastructure.Common;
 using Zatyshok.Infrastructure.Persistence;
 
 namespace Zatyshok.Infrastructure.Modules.Rooms;

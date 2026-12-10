@@ -1,0 +1,207 @@
+# The CI/CD pipeline (report 2, figure 10.4).
+#   pull request:    server side (build, tests, vulnerable packages, SQL script of the migrations),
+#                    staff workplace (lint, tests, build, npm audit), then the whole system in docker compose
+#                    with the smoke test;
+#   push to main:    the same, then the images go to GHCR with the tag = SHA of the commit and "latest";
+#   tag v1.2.3:      the same images with the tag 1.2.3.
+# Deployment to the test and prod servers is not part of the pipeline: those servers do not exist yet.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels its previous run; runs of main and tags always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  server:
+    name: Server side
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore && dotnet tool restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      # The integration tests start PostgreSQL 16 in a container through Testcontainers (Docker is on the runner).
+      - name: Tests
+        run: >
+          dotnet test --no-build --configuration Release
+          --logger "trx;LogFileName=tests.trx" --results-directory test-results
+
+      - name: Vulnerable packages
+        run: |
+          dotnet list package --vulnerable --include-transitive | tee vulnerable-packages.txt
+          if grep -q "has the following vulnerable packages" vulnerable-packages.txt; then
+            echo "::error::Some NuGet packages have known vulnerabilities (see the list above)."
+            exit 1
+          fi
+
+      # The same idempotent script the migrate image applies; kept with the run for the review of a release.
+      - name: SQL script of the migrations
+        run: >
+          dotnet ef migrations script --idempotent --no-build --configuration Release
+          --project src/Zatyshok.Infrastructure --startup-project src/Zatyshok.Api
+          --output artifacts/migrations.sql
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: migrations-sql
+          path: artifacts/migrations.sql
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: test-results
+          path: test-results/
+
+  staff-workplace:
+    name: Staff workplace
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web/staff
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/staff/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+      - name: npm audit
+        run: npm audit --audit-level=moderate
+
+  # The whole system from the sources, as deploy/compose.yaml starts it, with passwords made for this run only.
+  compose-smoke-test:
+    name: Smoke test in docker compose
+    needs: [server, staff-workplace]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Secrets of this run
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "OWNER_PASSWORD=$(openssl rand -hex 16)"
+            echo "APP_PASSWORD=$(openssl rand -hex 16)"
+            echo "JWT_SIGNING_KEY=$(openssl rand -hex 32)"
+          } > deploy/.env
+
+      - name: Start
+        run: docker compose -f deploy/compose.yaml up --build --wait --wait-timeout 300
+
+      - name: Smoke test
+        # The images must carry the version of Directory.Build.props, the one the release notes speak of.
+        run: |
+          EXPECTED_VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props) \
+            sh deploy/smoke-test.sh http://localhost:8080
+
+      - name: Logs
+        if: ${{ failure() }}
+        run: docker compose -f deploy/compose.yaml logs --no-color
+
+      - name: Stop
+        if: ${{ always() }}
+        run: docker compose -f deploy/compose.yaml down --volumes
+
+  images:
+    name: Image ${{ matrix.image }}
+    needs: compose-smoke-test
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - image: api
+            context: .
+            target: api
+          - image: worker
+            context: .
+            target: worker
+          - image: migrate
+            context: .
+            target: migrate
+          - image: web
+            context: web/staff
+            target: web
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # GHCR wants the owner in lower case. main gets "latest", a tag v1.2.3 gets "1.2.3".
+      - name: Tags
+        id: tags
+        env:
+          IMAGE_NAME: zatyshok-${{ matrix.image }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
+          tags="${image}:${GITHUB_SHA::7}"
+          version="${GITHUB_SHA::7}"
+          if [[ "${GITHUB_REF}" == refs/heads/main ]]; then
+            tags+=$'\n'"${image}:latest"
+          fi
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            tags+=$'\n'"${image}:${version}"
+          fi
+          {
+            echo "version=${version}"
+            echo "tags<<END_OF_TAGS"
+            echo "${tags}"
+            echo "END_OF_TAGS"
+          } >> "${GITHUB_OUTPUT}"
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.tags.outputs.version }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}

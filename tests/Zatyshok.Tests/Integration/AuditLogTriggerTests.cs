@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Zatyshok.Domain.Modules.Audit;
+using Zatyshok.Domain.Modules.Audit.Contracts;
 using Zatyshok.Infrastructure.Persistence;
 
 namespace Zatyshok.Tests.Integration;

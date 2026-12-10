@@ -6,7 +6,7 @@ using Npgsql;
 namespace Zatyshok.Tests.Integration;
 
 /// <summary>
-/// The migration chain InitialRooms → FullDomainModel → ReportingViewsAndAuditGuard on a database
+/// The migration chain InitialRooms → FullDomainModel → ReportingViewsAndAuditGuard → ReportingStayRevenue on a database
 /// with InitialRooms data, and the rollback to InitialRooms (П.6, items 1 and 2). Regression test for the
 /// generated Down methods that left the InitialRooms tables in "rooms" and the schemas in place
 /// (both fixed by hand in the migration).
@@ -60,7 +60,7 @@ public class MigrationTests(EmptyPostgresDatabaseFixture database) : IClassFixtu
         Assert.Equal(1L, await count.ExecuteScalarAsync());
     }
 
-    /// <summary>П.6, item 2: 22 tables, 2 sequences, 2 views and 2 triggers.</summary>
+    /// <summary>П.6, item 2: 22 tables, 2 sequences, 3 views (the third one since ReportingStayRevenue) and 2 triggers.</summary>
     private static async Task AssertFullStructureAsync(NpgsqlConnection connection)
     {
         var tables = await QueryListAsync(connection,
@@ -69,7 +69,7 @@ public class MigrationTests(EmptyPostgresDatabaseFixture database) : IClassFixtu
 
         Assert.Equal(new[] { "billing.InvoiceNumbers", "bookings.BookingNumbers" },
             await QueryListAsync(connection, "SELECT sequence_schema || '.' || sequence_name FROM information_schema.sequences"));
-        Assert.Equal(new[] { "reporting.v_category_availability_daily", "reporting.v_hotel_occupancy_daily" },
+        Assert.Equal(new[] { "reporting.v_category_availability_daily", "reporting.v_hotel_inventory", "reporting.v_hotel_occupancy_daily" },
             await QueryListAsync(connection, "SELECT table_schema || '.' || table_name FROM information_schema.views WHERE table_schema = 'reporting'"));
         Assert.Equal(new[] { "TR_AuditLogs_AppendOnly", "TR_AuditLogs_NoTruncate" },
             await QueryListAsync(connection, """SELECT tgname FROM pg_trigger WHERE tgrelid = 'audit."AuditLogs"'::regclass AND NOT tgisinternal"""));

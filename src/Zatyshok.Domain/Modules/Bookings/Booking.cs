@@ -1,5 +1,6 @@
 using System.Globalization;
 using Zatyshok.Domain.Common;
+using Zatyshok.Domain.Modules.Bookings.Events;
 
 namespace Zatyshok.Domain.Modules.Bookings;
 
@@ -13,14 +14,20 @@ namespace Zatyshok.Domain.Modules.Bookings;
 /// the room's category, night prices) instead of those entities (9.4.1, rule 2). The application
 /// services for bookings and the front desk load the entities, lock the rate row (12.8.2) and change the room, the
 /// invoice and the outbox in the same transaction.
+///
+/// Confirmation, a change of FR-14 and cancellation add a domain event (table 9.7); the dispatcher passes
+/// them to the handlers of other modules when the booking is saved (9.4.2).
 /// </summary>
-public class Booking
+public class Booking : IHasDomainEvents
 {
     // The collections change only through the methods below, which keep the invariants:
     // nights are exactly CheckInDate … CheckOutDate − 1, TotalPrice is their sum, and each
     // change leaves a history record. EF Core reads and writes these fields directly.
     private readonly List<BookingNight> _nights = new();
     private readonly List<BookingHistory> _history = new();
+
+    // Not mapped: EF Core maps only fields of properties and fields named in a configuration.
+    private readonly List<IDomainEvent> _domainEvents = new();
 
     // For EF Core.
     private Booking()
@@ -30,6 +37,10 @@ public class Booking
     /// <summary>Creates a booking in the New state with its nights and the Created history record (table 12.25).</summary>
     /// <param name="nights">Price of every night from check-in to the day before check-out (FR-08).</param>
     /// <param name="freeCancellationUntilUtc">From <c>Hotel.GetFreeCancellationUntilUtc</c>; a snapshot of the hotel rules (12.3.3).</param>
+    /// <param name="id">
+    /// The id, when the caller created it beforehand: a transaction repeated after a failed commit then builds
+    /// the same booking, and the primary key rejects a second copy (10.2.2). A new id by default.
+    /// </param>
     public Booking(
         Guid hotelId,
         Guid roomCategoryId,
@@ -43,10 +54,13 @@ public class Booking
         IEnumerable<NightPrice> nights,
         DateTime freeCancellationUntilUtc,
         Guid? authorUserId,
-        DateTime nowUtc)
+        DateTime nowUtc,
+        Guid? id = null)
     {
         EnsureGuestsCount(guestsCount);
 
+        // Before the nights and the history, which take the booking's id.
+        Id = id ?? Id;
         HotelId = hotelId;
         RoomCategoryId = roomCategoryId;
         GuestId = guestId;
@@ -63,7 +77,10 @@ public class Booking
 
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    /// <summary>Booking number shown to the guest (UC-04, step 7); the database assigns it from the BookingNumbers sequence.</summary>
+    /// <summary>
+    /// Booking number shown to the guest (UC-04, step 7) from the BookingNumbers sequence: taken before the
+    /// insert (<see cref="AssignNumber"/>) or, if not, assigned by the database on insert.
+    /// </summary>
     public long Number { get; private set; }
 
     public Guid HotelId { get; private set; }
@@ -114,11 +131,52 @@ public class Booking
 
     public IReadOnlyCollection<BookingHistory> History => _history;
 
-    /// <summary>New → Confirmed (FR-11, FR-13). The caller re-checks availability under the rate lock first (12.8.2).</summary>
+    /// <summary>
+    /// Gives a new booking the number taken from the BookingNumbers sequence before the insert. BookingService
+    /// does it for every booking it creates, so that the confirmation letter queued in the same save (FR-39)
+    /// shows the number; a booking saved without it gets the number from the column default on insert.
+    /// </summary>
+    public void AssignNumber(long number)
+    {
+        if (number <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(number), number, "A booking number is positive.");
+        }
+
+        if (Number != 0)
+        {
+            throw new InvalidOperationException("The booking already has a number.");
+        }
+
+        Number = number;
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<IDomainEvent> TakeDomainEvents()
+    {
+        var events = _domainEvents.ToList();
+        _domainEvents.Clear();
+        return events;
+    }
+
+    /// <summary>
+    /// Throws the error of <see cref="Confirm"/> when the state does not allow it, so that the service checks the
+    /// state before it takes the rate lock and counts the rooms.
+    /// </summary>
+    public void EnsureCanConfirm() => EnsureStatus("підтвердити", BookingStatus.New);
+
+    /// <summary>The same check for the changes of FR-14 (dates, category, guests, wishes): New or Confirmed.</summary>
+    public void EnsureCanChange() => EnsureStatus("змінити", BookingStatus.New, BookingStatus.Confirmed);
+
+    /// <summary>
+    /// New → Confirmed (FR-11, FR-13) with the event <see cref="BookingConfirmed"/> for the confirmation letter.
+    /// The caller re-checks availability under the rate lock first (12.8.2).
+    /// </summary>
     public void Confirm(Guid? authorUserId, DateTime nowUtc)
     {
         EnsureStatus("підтвердити", BookingStatus.New);
         ChangeStatus(BookingStatus.Confirmed, null, authorUserId, nowUtc);
+        _domainEvents.Add(new BookingConfirmed(Details(), nowUtc));
     }
 
     /// <summary>
@@ -140,9 +198,11 @@ public class Booking
             throw new DomainException("Оператор має вказати причину скасування.");
         }
 
+        var wasConfirmed = Status == BookingStatus.Confirmed;
         CancellationReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         ClearRoom(authorUserId, nowUtc);
         ChangeStatus(BookingStatus.Cancelled, CancellationReason, authorUserId, nowUtc);
+        _domainEvents.Add(new BookingCancelled(Details(), wasConfirmed, CancellationReason, byGuest, nowUtc));
     }
 
     /// <summary>
@@ -228,12 +288,14 @@ public class Booking
         SetNights(checkInDate, checkOutDate, nights);
         FreeCancellationUntilUtc = freeCancellationUntilUtc;
 
-        RecordChange(nameof(CheckInDate), oldCheckIn, CheckInDate, null, authorUserId, nowUtc);
-        RecordChange(nameof(CheckOutDate), oldCheckOut, CheckOutDate, null, authorUserId, nowUtc);
-        RecordChange(nameof(TotalPrice), oldTotal, TotalPrice, null, authorUserId, nowUtc);
+        var changed = new List<string>();
+        RecordChange(nameof(CheckInDate), oldCheckIn, CheckInDate, null, authorUserId, nowUtc, changed);
+        RecordChange(nameof(CheckOutDate), oldCheckOut, CheckOutDate, null, authorUserId, nowUtc, changed);
+        RecordChange(nameof(TotalPrice), oldTotal, TotalPrice, null, authorUserId, nowUtc, changed);
 
         // The guest's right to cancel free of charge (FR-15) moves with the dates, so it is in the history too.
-        RecordChange(nameof(FreeCancellationUntilUtc), oldDeadline, FreeCancellationUntilUtc, null, authorUserId, nowUtc);
+        RecordChange(nameof(FreeCancellationUntilUtc), oldDeadline, FreeCancellationUntilUtc, null, authorUserId, nowUtc, changed);
+        RaiseChanged(changed, nowUtc);
     }
 
     /// <summary>
@@ -258,8 +320,10 @@ public class Booking
         SetNights(CheckInDate, CheckOutDate, nights);
         RoomCategoryId = roomCategoryId;
 
-        RecordChange(nameof(RoomCategoryId), oldCategory, RoomCategoryId, null, authorUserId, nowUtc);
-        RecordChange(nameof(TotalPrice), oldTotal, TotalPrice, null, authorUserId, nowUtc);
+        var changed = new List<string>();
+        RecordChange(nameof(RoomCategoryId), oldCategory, RoomCategoryId, null, authorUserId, nowUtc, changed);
+        RecordChange(nameof(TotalPrice), oldTotal, TotalPrice, null, authorUserId, nowUtc, changed);
+        RaiseChanged(changed, nowUtc);
     }
 
     /// <summary>Changes the number of guests of a New or Confirmed booking (FR-14); the category capacity is checked by the validator.</summary>
@@ -270,7 +334,9 @@ public class Booking
 
         var old = GuestsCount;
         GuestsCount = guestsCount;
-        RecordChange(nameof(GuestsCount), old, GuestsCount, null, authorUserId, nowUtc);
+        var changed = new List<string>();
+        RecordChange(nameof(GuestsCount), old, GuestsCount, null, authorUserId, nowUtc, changed);
+        RaiseChanged(changed, nowUtc);
     }
 
     /// <summary>Changes the wishes of a New or Confirmed booking (FR-14).</summary>
@@ -280,7 +346,9 @@ public class Booking
 
         var old = Wishes;
         Wishes = string.IsNullOrWhiteSpace(wishes) ? null : wishes;
-        RecordChange(nameof(Wishes), old, Wishes, null, authorUserId, nowUtc);
+        var changed = new List<string>();
+        RecordChange(nameof(Wishes), old, Wishes, null, authorUserId, nowUtc, changed);
+        RaiseChanged(changed, nowUtc);
     }
 
     /// <summary>
@@ -399,13 +467,15 @@ public class Booking
     /// <summary>
     /// CheckedIn → Completed (FR-20, UC-13). The room stays on the booking for the stay history.
     /// The caller checks the invoice balance (a debt needs the manager's approval), closes the
-    /// invoice, moves the room to Dirty and creates the cleaning task.
+    /// invoice and moves the room to Dirty; the event <see cref="BookingCompleted"/> makes Housekeeping create
+    /// the cleaning task (table 9.7).
     /// </summary>
     public void CheckOut(Guid? authorUserId, DateTime nowUtc)
     {
         EnsureStatus("виселити", BookingStatus.CheckedIn);
         CheckedOutAtUtc = nowUtc;
         ChangeStatus(BookingStatus.Completed, null, authorUserId, nowUtc);
+        _domainEvents.Add(new BookingCompleted(Details(), RoomId!.Value, nowUtc));
     }
 
     /// <summary>
@@ -503,8 +573,15 @@ public class Booking
         AddHistory(BookingHistoryEventType.StatusChanged, nameof(Status), Format(old), Format(status), comment, authorUserId, nowUtc);
     }
 
-    // A FieldChanged record if the value really changed.
-    private void RecordChange(string fieldName, object? oldValue, object? newValue, string? comment, Guid? authorUserId, DateTime nowUtc)
+    // A FieldChanged record if the value really changed; the name of the field goes to changedFields, if given.
+    private void RecordChange(
+        string fieldName,
+        object? oldValue,
+        object? newValue,
+        string? comment,
+        Guid? authorUserId,
+        DateTime nowUtc,
+        List<string>? changedFields = null)
     {
         if (Equals(oldValue, newValue))
         {
@@ -513,7 +590,31 @@ public class Booking
 
         UpdatedAtUtc = nowUtc;
         AddHistory(BookingHistoryEventType.FieldChanged, fieldName, Format(oldValue), Format(newValue), comment, authorUserId, nowUtc);
+        changedFields?.Add(fieldName);
     }
+
+    // One BookingChanged per save (FR-14): a change of several fields in one request gives one letter, so
+    // an earlier event of the same save is replaced by one with all the fields and the current state.
+    private void RaiseChanged(List<string> changedFields, DateTime nowUtc)
+    {
+        if (changedFields.Count == 0)
+        {
+            return;
+        }
+
+        var earlier = _domainEvents.OfType<BookingChanged>().SingleOrDefault();
+        if (earlier is not null)
+        {
+            _domainEvents.Remove(earlier);
+            changedFields = earlier.ChangedFields.Union(changedFields).ToList();
+        }
+
+        _domainEvents.Add(new BookingChanged(
+            Details(), Status == BookingStatus.Confirmed, changedFields, _nights.Select(n => new NightPrice(n.Night, n.Price)).ToList(), nowUtc));
+    }
+
+    private BookingDetails Details() => new(
+        Id, Number, HotelId, RoomCategoryId, GuestId, CheckInDate, CheckOutDate, GuestsCount, TotalPrice, FreeCancellationUntilUtc);
 
     private void AddHistory(
         BookingHistoryEventType eventType,

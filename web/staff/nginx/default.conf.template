@@ -1,0 +1,88 @@
+# The staff workplace and the way to the API (report 2, 10.2 and 10.6.2). The test environment listens on plain
+# HTTP; on prod TLS 1.2+ with HSTS and the certificate of Let's Encrypt are set up in front of this server block.
+
+# The correlation id of the client, or nginx's own request id: the API returns and logs the same value
+# (X-Correlation-Id), so a line of this log leads to the records of the API.
+map $http_x_correlation_id $correlation_id {
+    ""      $request_id;
+    default $http_x_correlation_id;
+}
+
+# An IP address can be personal data (report 2, 10.7): the log keeps IPv4 without its last octet and IPv6 without
+# its last 80 bits.
+map $remote_addr $client_network {
+    "~^(?<net4>\d+\.\d+\.\d+)\.\d+$"                          $net4.0;
+    "~^(?<net6>[0-9a-fA-F]*:[0-9a-fA-F]*:[0-9a-fA-F]*):"      $net6::;
+    default                                                  -;
+}
+
+# The path as the client asked for it, without the query string: the query can hold a guest's name (search) or the
+# token of a letter. ($uri would show /index.html for every page of the SPA.)
+map $request_uri $request_path {
+    "~^(?<path>[^?]*)"  $path;
+}
+
+log_format zatyshok '$client_network [$time_iso8601] "$request_method $request_path $server_protocol" $status '
+                    '$body_bytes_sent ${request_time}s $correlation_id "$http_user_agent"';
+
+server {
+    listen 80;
+    server_name _;
+    server_tokens off;
+    access_log /var/log/nginx/access.log zatyshok;
+
+    root /usr/share/nginx/html;
+    client_max_body_size 1m;
+
+    # The address of the API is looked up again every 10 seconds, not once at the start: a recreated API container
+    # gets a new address, and the old one would answer 502 until nginx restarts. The resolvers are those of the
+    # container (NGINX_ENTRYPOINT_LOCAL_RESOLVERS in the Dockerfile); proxy_pass takes the address from a variable
+    # so that the lookup happens at request time.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+    resolver_timeout 3s;
+    set $api ${ZATYSHOK_API_URL};
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+
+    include /etc/nginx/zatyshok/security-headers.conf;
+
+    # The health of nginx itself (HEALTHCHECK of the image); /health below is the API's, with the database.
+    location = /nginx-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location /api/ {
+        proxy_pass $api;
+        include /etc/nginx/zatyshok/proxy.conf;
+    }
+
+    location = /health {
+        proxy_pass $api;
+        include /etc/nginx/zatyshok/proxy.conf;
+    }
+
+    # Swagger UI answers only where the API turns it on (Development, Swagger:Enabled); otherwise 404 of the API.
+    location /swagger {
+        proxy_pass $api;
+        include /etc/nginx/zatyshok/proxy.conf;
+    }
+
+    # The files of the build carry a hash in their names: a new release has new names, so they are cached for a year.
+    location /assets/ {
+        include /etc/nginx/zatyshok/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # Any other path is a page of the SPA. index.html is never cached, so a new release is picked up at once.
+    location / {
+        include /etc/nginx/zatyshok/security-headers.conf;
+        add_header Cache-Control "no-cache";
+        add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        try_files $uri /index.html;
+    }
+}

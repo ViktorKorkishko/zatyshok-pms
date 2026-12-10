@@ -52,8 +52,13 @@ public sealed class DeployedDatabaseFixture : IAsyncLifetime
         return connection;
     }
 
+    private bool _hasSlot;
+
     public async Task InitializeAsync()
     {
+        await TestPostgresServer.TakeDatabaseSlotAsync();
+        _hasSlot = true;
+
         // 1. Owner role and its database.
         await TestPostgresServer.ExecuteAsync($"CREATE ROLE \"{OwnerRole}\" LOGIN PASSWORD '{_ownerPassword}'");
         _rolesCreated = true;
@@ -87,6 +92,22 @@ public sealed class DeployedDatabaseFixture : IAsyncLifetime
     }
 
     public async Task DisposeAsync()
+    {
+        try
+        {
+            await DropAsync();
+        }
+        finally
+        {
+            if (_hasSlot)
+            {
+                _hasSlot = false;
+                TestPostgresServer.ReturnDatabaseSlot();
+            }
+        }
+    }
+
+    private async Task DropAsync()
     {
         // The server was not reachable: nothing was created.
         if (!_rolesCreated)

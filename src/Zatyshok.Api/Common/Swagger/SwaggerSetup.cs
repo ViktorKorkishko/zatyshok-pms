@@ -1,10 +1,12 @@
 using System.Reflection;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Zatyshok.Api.Common.Authorization;
 using Zatyshok.Api.Common.Errors;
 using Zatyshok.Api.Common.Validation;
+using Zatyshok.Infrastructure;
 
 namespace Zatyshok.Api.Common.Swagger;
 
@@ -18,11 +20,21 @@ public static class SwaggerSetup
             options.SwaggerDoc("v1", new OpenApiInfo
             {
                 Title = "Затишок API",
-                Version = "v1",
-                Description = "REST API системи мережі готелів «Затишок». Помилки повертаються у форматі "
-                    + "ProblemDetails українською: 400 — некоректний запит, 404 — запис не знайдено, "
-                    + "409 — конфлікт зі станом даних. Вхід і перевірка ролей з'являться пізніше; ролі, "
-                    + "указані в описі ендпоінта, поки не перевіряються.",
+                Version = ReleaseInfo.Version,
+                Description = "REST API системи мережі готелів «Затишок». Вхід — POST /api/v1/auth/login; "
+                    + "отриманий accessToken вставте через кнопку Authorize. Помилки повертаються у форматі "
+                    + "ProblemDetails українською: 400 — некоректний запит, 401 — потрібно увійти, 403 — роль "
+                    + "без доступу або готель поза областю видимості, 404 — запис не знайдено, 409 — конфлікт "
+                    + "зі станом даних.",
+            });
+
+            // The Authorize button: the access token of POST /api/v1/auth/login goes into the Authorization header.
+            options.AddSecurityDefinition(AllowedRolesOperationFilter.SchemeId, new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "Токен доступу (accessToken) з відповіді POST /api/v1/auth/login, без слова Bearer.",
             });
 
             // <summary>, <remarks>, <response> and <example> of the controllers and DTOs. The file is
@@ -36,6 +48,12 @@ public static class SwaggerSetup
             // Non-nullable reference properties (string Name) are shown as not nullable.
             options.SupportNonNullableReferenceTypes();
 
+            // A property of an enum or DTO type refers to its schema through allOf, so that a nullable one
+            // (DocumentType? DocumentType) keeps "nullable": true, which a bare $ref cannot carry.
+            options.UseAllOfToExtendReferenceSchemas();
+
+            options.SchemaFilter<ResponseFieldsRequiredSchemaFilter>();
+
             options.OperationFilter<AllowedRolesOperationFilter>();
             options.OperationFilter<MediaTypesOperationFilter>();
 
@@ -43,6 +61,27 @@ public static class SwaggerSetup
             // would drop an example added before it.
             options.OperationFilter<ProblemExamplesOperationFilter>();
         });
+}
+
+/// <summary>
+/// Marks every field of a response as required: the API writes all fields, null ones included, so a client generated
+/// from the document (the staff workplace in web/staff) gets <c>id: string</c>, not <c>id?: string</c>. A field that
+/// can be null stays nullable. Requests keep the default: a field without a value may be left out.
+/// </summary>
+public sealed class ResponseFieldsRequiredSchemaFilter : ISchemaFilter
+{
+    /// <inheritdoc />
+    public void Apply(OpenApiSchema schema, SchemaFilterContext context)
+    {
+        // BookingResponse, PagedResponse`1 and the like; enums and requests are left as they are.
+        var name = context.Type.Name.Split('`')[0];
+        if (!name.EndsWith("Response", StringComparison.Ordinal) || schema.Properties.Count == 0)
+        {
+            return;
+        }
+
+        schema.Required = new SortedSet<string>(schema.Properties.Keys, StringComparer.Ordinal);
+    }
 }
 
 /// <summary>
@@ -147,9 +186,15 @@ public sealed class MediaTypesOperationFilter : IOperationFilter
     }
 }
 
-/// <summary>Adds the planned roles of <see cref="AllowedRolesAttribute"/> to the description of an endpoint.</summary>
+/// <summary>
+/// Adds the roles of <see cref="AllowedRolesAttribute"/> to the description of an endpoint and, for an endpoint that
+/// needs sign-in, the bearer token requirement and the answers 401 and 403 of <see cref="AllowedRolesFilter"/>.
+/// </summary>
 public sealed class AllowedRolesOperationFilter : IOperationFilter
 {
+    /// <summary>Id of the bearer scheme in the document.</summary>
+    public const string SchemeId = "Bearer";
+
     /// <inheritdoc />
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {
@@ -161,7 +206,34 @@ public sealed class AllowedRolesOperationFilter : IOperationFilter
         }
 
         var names = string.Join(", ", attribute.Codes.Select(code => Roles.Names.GetValueOrDefault(code, code)));
-        var line = $"**Ролі (поки не перевіряються):** {names}.";
+        var line = $"**Ролі:** {names}.";
         operation.Description = string.IsNullOrEmpty(operation.Description) ? line : $"{operation.Description}\n\n{line}";
+
+        if (attribute.Codes.Contains(Roles.Anonymous))
+        {
+            return;
+        }
+
+        operation.Security.Add(new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = SchemeId } }] = [],
+        });
+
+        var problem = context.SchemaGenerator.GenerateSchema(typeof(ProblemDetails), context.SchemaRepository);
+        AddIfMissing(operation, StatusCodes.Status401Unauthorized, "Потрібно увійти: немає чинного токена доступу.", problem);
+        AddIfMissing(operation, StatusCodes.Status403Forbidden, "Роль користувача не має доступу до цієї дії.", problem);
+    }
+
+    private static void AddIfMissing(OpenApiOperation operation, int status, string description, OpenApiSchema schema)
+    {
+        var key = status.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!operation.Responses.ContainsKey(key))
+        {
+            operation.Responses[key] = new OpenApiResponse
+            {
+                Description = description,
+                Content = { ["application/problem+json"] = new OpenApiMediaType { Schema = schema } },
+            };
+        }
     }
 }

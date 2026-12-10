@@ -4,7 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UserSecretsId>dotnet-Zatyshok.Worker-7a7a5995-5c96-4114-b6c1-a914dc5e13e0</UserSecretsId>
+    <!-- The same secrets as the API: one `dotnet user-secrets set DB_PASSWORD` serves both (README). -->
+    <UserSecretsId>ac6ebd82-b72b-42f1-807a-cb28951cd1f3</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

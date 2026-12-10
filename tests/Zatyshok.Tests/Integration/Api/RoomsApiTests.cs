@@ -9,7 +9,7 @@ using Zatyshok.Domain.Modules.Rooms;
 
 namespace Zatyshok.Tests.Integration.Api;
 
-/// <summary>/api/v1/rooms (FR-06, FR-07, UC-08): the inventory, manual state changes, the rate lock and the hotel scope.</summary>
+/// <summary>/api/v1/rooms (FR-06, FR-07, UC-08): the inventory, deactivation, notes, the rate lock and the hotel scope.</summary>
 [Trait("Category", "Integration")]
 public class RoomsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
@@ -30,7 +30,7 @@ public class RoomsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task ListFiltersByCategoryStatusAndFloor()
     {
         var hotel = await CreateHotelAsync(roomCount: 3);
-        await (await api.Client.PostAsync($"{Url}/{hotel.Rooms[0].Id}/out-of-order", null)).AssertStatusAsync(HttpStatusCode.OK);
+        await ChangeInDatabaseAsync(hotel.Rooms[0].Id, r => r.MarkOutOfOrder());
 
         var outOfOrder = await (await api.Client.GetAsync($"{Url}?hotelId={hotel.Hotel.Id}&status=OutOfOrder")).ReadAsync<PagedResponse<RoomResponse>>();
         var free = await (await api.Client.GetAsync($"{Url}?hotelId={hotel.Hotel.Id}&roomCategoryId={hotel.Category.Id}&status=Free&floor=1")).ReadAsync<PagedResponse<RoomResponse>>();
@@ -200,41 +200,41 @@ public class RoomsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task OutOfOrderAndReturnToServiceFollowFigure6_2()
+    public async Task NoteIsAddedOnANewLineAndKeepsTheRoomOccupied()
     {
-        var hotel = await CreateHotelAsync();
-        var room = hotel.Rooms[0];
-
-        var outOfOrder = await (await api.Client.PostAsync($"{Url}/{room.Id}/out-of-order", null)).ReadAsync<RoomResponse>();
-        var returned = await (await api.Client.PostAsync($"{Url}/{room.Id}/return-to-service", null)).ReadAsync<RoomResponse>();
-
-        Assert.Equal(RoomStatus.OutOfOrder, outOfOrder.Status);
-        Assert.Equal(RoomStatus.Dirty, returned.Status); // a deep cleaning comes first (FR-30)
-    }
-
-    [Fact]
-    public async Task OccupiedRoomIsNotPutOutOfOrder()
-    {
+        // UC-16 A1: a fault in an occupied room goes into its notes; the room stays occupied.
         var hotel = await CreateHotelAsync();
         var room = hotel.Rooms[0];
         await ChangeInDatabaseAsync(room.Id, r => r.Occupy(reservedForThisBooking: false));
 
-        var response = await api.Client.PostAsync($"{Url}/{room.Id}/out-of-order", null);
+        await (await api.Client.PostJsonAsync($"{Url}/{room.Id}/notes", new { note = "Скрипить ліжко." })).AssertStatusAsync(HttpStatusCode.OK);
+        var noted = await (await api.Client.PostJsonAsync($"{Url}/{room.Id}/notes", new { note = "  Не працює кондиціонер.  " })).ReadAsync<RoomResponse>();
 
-        var problem = await Problem.ReadAsync(response, HttpStatusCode.Conflict);
-        Assert.StartsWith("Несправність у зайнятому номері записується в примітки", problem.Detail);
-        Assert.Equal(RoomStatus.Occupied, (await GetAsync(room.Id)).Status);
+        Assert.Equal("Скрипить ліжко.\nНе працює кондиціонер.", noted.Notes);
+        Assert.Equal(RoomStatus.Occupied, noted.Status);
     }
 
     [Fact]
-    public async Task FreeRoomIsNotReturnedToService()
+    public async Task FullNotesGiveWayToTheNewLine()
+    {
+        var hotel = await CreateHotelAsync();
+        var room = hotel.Rooms[0];
+        await ChangeInDatabaseAsync(room.Id, r => r.Notes = new string('а', Room.MaxNotesLength));
+
+        var noted = await (await api.Client.PostJsonAsync($"{Url}/{room.Id}/notes", new { note = "Нова примітка." })).ReadAsync<RoomResponse>();
+
+        Assert.Equal(Room.MaxNotesLength, noted.Notes!.Length);
+        Assert.EndsWith("а\nНова примітка.", noted.Notes);
+    }
+
+    [Fact]
+    public async Task EmptyNoteGivesValidationProblem()
     {
         var hotel = await CreateHotelAsync();
 
-        var response = await api.Client.PostAsync($"{Url}/{hotel.Rooms[0].Id}/return-to-service", null);
+        var problem = await Problem.ReadAsync(await api.Client.PostJsonAsync($"{Url}/{hotel.Rooms[0].Id}/notes", new { note = " " }), HttpStatusCode.BadRequest);
 
-        var problem = await Problem.ReadAsync(response, HttpStatusCode.Conflict);
-        Assert.Equal("Номер: дію «повернути в експлуатацію» заборонено в стані «вільний».", problem.Detail);
+        Assert.Equal("Введіть текст примітки.", Assert.Single(problem.Errors!["note"]));
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public class RoomsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         var problem = await Problem.ReadAsync(await api.Client.PostAsync($"{Url}/{room.Id}/deactivate", null), HttpStatusCode.Conflict);
 
-        Assert.Equal("Зайнятий номер не можна деактивувати (UC-08 А2).", problem.Detail);
+        Assert.Equal("Зайнятий номер не можна деактивувати: спершу виселіть гостя.", problem.Detail);
     }
 
     [Fact]
@@ -290,24 +290,6 @@ public class RoomsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(RoomStatus.Reserved, (await GetAsync(room.Id)).Status);
     }
 
-    [Fact]
-    public async Task OutOfOrderWaitsForTheRateLockOfItsCategory()
-    {
-        // 12.8.2: a booking of the pair holds the rate row; putting a room of the pair out of order
-        // must wait until the booking's transaction ends, so the booking counts the rooms correctly.
-        var hotel = await CreateHotelAsync();
-        await using var booking = api.CreateDbContext();
-        await using var transaction = await booking.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
-        await booking.Database.ExecuteSqlAsync($"""SELECT 1 FROM rooms."Rates" WHERE "Id" = {hotel.Rate.Id} FOR UPDATE""");
-
-        var request = api.Client.PostAsync($"{Url}/{hotel.Rooms[0].Id}/out-of-order", null);
-        await RowLocks.WaitUntilSomeSessionWaitsForLockAsync(api);
-
-        Assert.False(request.IsCompleted);
-        await transaction.CommitAsync();
-        Assert.Equal(RoomStatus.OutOfOrder, (await (await request).ReadAsync<RoomResponse>()).Status);
-    }
-
     [Theory]
     [InlineData("deactivate")]
     [InlineData("delete")]
@@ -345,14 +327,14 @@ public class RoomsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         var foreignRoom = await kyivOnly.GetAsync($"{Url}/{lvivRoom}");
         var foreignFilter = await kyivOnly.GetAsync($"{Url}?hotelId={Seed.Lviv}");
         var foreignNewRoom = await kyivOnly.PostJsonAsync(Url, NewRoom(Seed.Lviv, "999", Seed.Standard));
-        var foreignChange = await kyivOnly.PostAsync($"{Url}/{lvivRoom}/out-of-order", null);
+        var foreignChange = await kyivOnly.PostJsonAsync($"{Url}/{lvivRoom}/notes", new { note = "Чужий номер." });
 
         Assert.All(all.Items, r => Assert.Equal(Seed.Kyiv, r.HotelId));
         await Problem.ReadAsync(foreignRoom, HttpStatusCode.NotFound);
         Assert.Equal("Доступ заборонено", (await Problem.ReadAsync(foreignFilter, HttpStatusCode.Forbidden)).Title);
         await Problem.ReadAsync(foreignNewRoom, HttpStatusCode.Forbidden);
         await Problem.ReadAsync(foreignChange, HttpStatusCode.NotFound);
-        Assert.Equal(RoomStatus.Free, (await GetAsync(lvivRoom)).Status);
+        Assert.DoesNotContain("Чужий номер.", (await GetAsync(lvivRoom)).Notes ?? string.Empty);
     }
 
     [Fact]
@@ -361,13 +343,13 @@ public class RoomsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         var logs = new CapturedLogs();
         var client = api.CreateClient(services => services.AddSingleton<ILoggerProvider>(logs));
         var hotel = await CreateHotelAsync();
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Url}/{hotel.Rooms[0].Id}/out-of-order");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Url}/{hotel.Rooms[0].Id}/deactivate");
         request.Headers.Add("X-Correlation-Id", "room-log-1");
 
         await (await client.SendAsync(request)).AssertStatusAsync(HttpStatusCode.OK);
 
         var record = Assert.Single(logs.Records, r => r.Category.EndsWith(".RoomService") && r.Message.Contains(hotel.Rooms[0].Id.ToString()));
-        Assert.Contains("Free -> OutOfOrder", record.Message);
+        Assert.Contains("deactivated: status Free -> Free, active False", record.Message);
         Assert.Equal("room-log-1", record.ScopeValues["CorrelationId"]);
     }
 

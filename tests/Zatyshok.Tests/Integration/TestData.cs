@@ -6,6 +6,7 @@ using Zatyshok.Domain.Modules.Guests;
 using Zatyshok.Domain.Modules.Identity;
 using Zatyshok.Domain.Modules.Identity.Contracts;
 using Zatyshok.Domain.Modules.Rooms;
+using Zatyshok.Infrastructure.Modules.Identity;
 using Zatyshok.Infrastructure.Persistence;
 
 namespace Zatyshok.Tests.Integration;
@@ -106,6 +107,20 @@ internal static class TestData
     {
         var roleId = await db.Roles.Where(r => r.Code == roleCode).Select(r => r.Id).SingleAsync();
         var user = User.CreateStaff($"staff.{Unique()}@example.com", "!test", "Тестова Особа", roleId, hotelId: null, DateTime.UtcNow);
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        return user;
+    }
+
+    /// <summary>
+    /// Saves a staff account of a hotel that can sign in with <paramref name="password"/>
+    /// (<c>ApiFixture.SignInAsync</c>), e.g. a housekeeper of a test hotel.
+    /// </summary>
+    public static async Task<User> CreateHotelStaffAsync(ZatyshokDbContext db, string roleCode, Guid hotelId, string fullName, string password)
+    {
+        var roleId = await db.Roles.Where(r => r.Code == roleCode).Select(r => r.Id).SingleAsync();
+        var user = User.CreateStaff($"staff.{Unique()}@example.com", new PasswordHasher().Hash(password), fullName, roleId, hotelId, DateTime.UtcNow);
+        user.MustChangePassword = false;
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return user;

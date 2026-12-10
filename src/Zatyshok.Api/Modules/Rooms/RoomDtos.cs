@@ -138,6 +138,14 @@ public sealed class RoomListQuery : PageQuery
     public int? Floor { get; init; }
 }
 
+/// <summary>Рядок приміток номера (UC-16 А1).</summary>
+public sealed class RoomNoteRequest
+{
+    /// <summary>Текст, до 1000 символів; додається новим рядком після наявних приміток.</summary>
+    /// <example>Не працює кондиціонер, гість попереджений. Перевірити після виїзду.</example>
+    public string Note { get; init; } = string.Empty;
+}
+
 /// <summary>
 /// Rules of <see cref="RoomRequest"/>, a full update: the shared ones, and the capacity is required, so that
 /// an update without it does not reset the capacity to the base capacity of the category.
@@ -199,5 +207,17 @@ public sealed class RoomListQueryValidator : RequestValidator<RoomListQuery>
     public RoomListQueryValidator()
     {
         Include(new PageQueryValidator());
+    }
+}
+
+/// <summary>Rules of <see cref="RoomNoteRequest"/>.</summary>
+public sealed class RoomNoteRequestValidator : RequestValidator<RoomNoteRequest>
+{
+    /// <summary>Creates the rules.</summary>
+    public RoomNoteRequestValidator()
+    {
+        RuleFor(n => n.Note)
+            .NotEmpty().WithMessage("Введіть текст примітки.")
+            .MaximumLength(1000).WithMessage("Примітка має бути не довшою за 1000 символів.");
     }
 }

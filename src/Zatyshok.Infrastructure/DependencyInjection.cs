@@ -1,10 +1,22 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Zatyshok.Domain.Common;
+using Zatyshok.Infrastructure.Common;
+using Zatyshok.Infrastructure.Modules.Audit;
+using Zatyshok.Infrastructure.Modules.Billing;
 using Zatyshok.Infrastructure.Modules.Bookings;
+using Zatyshok.Infrastructure.Modules.FrontDesk;
+using Zatyshok.Infrastructure.Modules.Guests;
+using Zatyshok.Infrastructure.Modules.Housekeeping;
+using Zatyshok.Infrastructure.Modules.Identity;
+using Zatyshok.Infrastructure.Modules.Notifications;
+using Zatyshok.Infrastructure.Modules.Reporting;
 using Zatyshok.Infrastructure.Modules.Rooms;
 using Zatyshok.Infrastructure.Persistence;
+using Zatyshok.Infrastructure.Scheduling;
 
 namespace Zatyshok.Infrastructure;
 
@@ -15,15 +27,38 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         var connectionString = BuildConnectionString(configuration);
-        services.AddDbContext<ZatyshokDbContext>(options => options.UseZatyshokNpgsql(connectionString));
+        services.AddDbContext<ZatyshokDbContext>((scope, options) => options
+            .UseZatyshokNpgsql(connectionString)
+            .AddSaveInterceptors(scope));
 
         // The clock of the services (shared core, figure 9.7): the current date of a hotel is read from it.
         // The API tests replace it to fix "today".
         services.AddSingleton(TimeProvider.System);
 
+        // Outside a request (the Worker) nobody is signed in and the whole network is in scope; the API registers the
+        // user and the hotel scope of the request instead. Without them the host of the Worker, which checks every
+        // registration in Development, does not start.
+        services.TryAddScoped<ICurrentUser>(_ => SystemUser.Instance);
+        services.TryAddScoped<IHotelScope>(_ => NetworkScope.Instance);
+
+        // The hotels of the records of a request, for the audit entries of records that do not keep their hotel.
+        services.AddScoped<KnownHotels>();
+
+        // The scheduled jobs of the Worker; each module registers its own (AddScheduledJob).
+        services.AddOptions<ScheduledJobSettings>().BindConfiguration(ScheduledJobSettings.Section);
+        services.AddSingleton<ScheduledJobRunner>();
+
         // Application services of the modules (9.4.1); each module registers its own.
+        services.AddAuditModule();
+        services.AddIdentityModule();
         services.AddRoomsModule();
+        services.AddGuestsModule();
         services.AddBookingsModule();
+        services.AddNotificationsModule();
+        services.AddHousekeepingModule();
+        services.AddBillingModule();
+        services.AddFrontDeskModule();
+        services.AddReportingModule();
         return services;
     }
 
@@ -39,6 +74,17 @@ public static class DependencyInjection
         => options.UseNpgsql(
             connectionString,
             npgsql => npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SingleQuery));
+
+    /// <summary>
+    /// Adds what every save of the application does besides the changes themselves: first the dispatcher of domain
+    /// events (9.4.2), then the audit log of the audited entities (FR-04), which so sees the changes of the event
+    /// handlers too. <paramref name="scope"/> is the service provider of the scope that owns the context (the first
+    /// argument of the <c>AddDbContext</c> options action): the handlers and the user come from it. Public so that
+    /// the API integration tests can register the same context; a context without it would save bookings without
+    /// their letters and audit entries.
+    /// </summary>
+    public static DbContextOptionsBuilder AddSaveInterceptors(this DbContextOptionsBuilder options, IServiceProvider scope)
+        => options.AddInterceptors(new DomainEventDispatcher(scope), new AuditLogWriter(scope));
 
     private static string BuildConnectionString(IConfiguration configuration)
     {

@@ -1,9 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Zatyshok.Domain.Common;
+using Zatyshok.Domain.Modules.Billing;
+using Zatyshok.Domain.Modules.Bookings;
 using Zatyshok.Domain.Modules.Guests;
+using Zatyshok.Domain.Modules.Housekeeping;
 using Zatyshok.Domain.Modules.Identity;
 using Zatyshok.Domain.Modules.Identity.Contracts;
 using Zatyshok.Domain.Modules.Rooms;
+using Zatyshok.Infrastructure.Modules.Identity;
 
 namespace Zatyshok.Infrastructure.Persistence;
 
@@ -13,20 +18,22 @@ namespace Zatyshok.Infrastructure.Persistence;
 /// <item>the «Затишок» network from docs/02 (table 5.1): 5 hotels, 3 network-wide categories,
 /// 5 rooms per hotel, a rate for every (hotel, category) pair and two seasonal periods;</item>
 /// <item>3 services of the catalog;</item>
-/// <item>one user for each of the 9 roles, 3 guests and 1 corporate client.</item>
+/// <item>one user for each of the 9 roles, 3 guests and 1 corporate client;</item>
+/// <item>2 bookings of «Затишок Львів»: a confirmed one with a prepaid invoice and a new one;</item>
+/// <item>a resolved fault of room 201 of «Затишок Київ» and the deep cleaning after it, assigned to the housekeeper.</item>
 /// </list>
 /// The roles themselves are not seeded here: they come with the migration (HasData in RoleConfiguration).
 /// Idempotent: each part does nothing when its first table already has rows (Hotels, Services,
-/// Users), so a database seeded at the InitialRooms version gets only the new parts. Every id is deterministic so that
+/// Users, Bookings, Invoices, MaintenanceIssues), so a database seeded at the InitialRooms version gets only the new parts. Every id is deterministic so that
 /// manual Swagger checks and integration tests can reference the same data across database resets.
 /// </summary>
 public static class DevelopmentDataSeeder
 {
     /// <summary>
-    /// Placeholder for Users.PasswordHash until password hashing is added. It is not a valid
-    /// hash of any password, so no seeded account can sign in yet.
+    /// Password of every demo account (README, «Демо-дані»). Development data only: the seed does not run in
+    /// other environments.
     /// </summary>
-    public const string UnusablePasswordHash = "!unusable: password hashing is not implemented yet";
+    public const string DemoPassword = "Zatyshok2026!";
 
     // Internal, like the id helpers below, so that the API tests can refer to the seeded rows.
     internal static readonly Guid StandardId = Guid.Parse("11111111-1111-1111-1111-111111111101");
@@ -58,11 +65,24 @@ public static class DevelopmentDataSeeder
 
     internal static Guid GuestId(int number) => Guid.Parse($"99999999-9999-9999-9999-9999999999{number:D2}");
 
+    internal static Guid BookingId(int number) => Guid.Parse($"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb{number:D2}");
+
+    internal static Guid InvoiceId(int number) => Guid.Parse($"cccccccc-cccc-cccc-cccc-cccccccccc{number:D2}");
+
+    internal static Guid PaymentId(int number) => Guid.Parse($"dddddddd-dddd-dddd-dddd-dddddddddd{number:D2}");
+
+    internal static Guid MaintenanceIssueId(int number) => Guid.Parse($"eeeeeeee-eeee-eeee-eeee-eeeeeeeeee{number:D2}");
+
+    internal static Guid HousekeepingTaskId(int number) => Guid.Parse($"ffffffff-ffff-ffff-ffff-ffffffffff{number:D2}");
+
     public static async Task SeedAsync(ZatyshokDbContext db, ILogger logger, CancellationToken cancellationToken = default)
     {
         await SeedRoomsAsync(db, logger, cancellationToken);
         await SeedServicesAsync(db, logger, cancellationToken);
         await SeedPeopleAsync(db, logger, cancellationToken);
+        await SeedBookingsAsync(db, logger, cancellationToken);
+        await SeedBillingAsync(db, logger, cancellationToken);
+        await SeedHousekeepingAsync(db, logger, cancellationToken);
     }
 
     /// <summary>Hotels, categories, rooms, rates and seasonal periods (the seed of the InitialRooms version).</summary>
@@ -201,15 +221,19 @@ public static class DevelopmentDataSeeder
         var roleIds = await db.Roles.ToDictionaryAsync(r => r.Code, r => r.Id, cancellationToken);
         var now = DateTime.UtcNow;
 
+        // One Argon2id hash for all demo accounts: hashing takes tens of milliseconds by design (NFR-07),
+        // and the accounts share the password anyway.
+        var passwordHash = new PasswordHasher().Hash(DemoPassword);
+
         // A guest registered on the portal who has already confirmed the email (UC-01).
-        var guestUser = User.RegisterGuest("ivan.petrenko@example.com", UnusablePasswordHash, roleIds[RoleCodes.Guest], now);
+        var guestUser = User.RegisterGuest("ivan.petrenko@example.com", passwordHash, roleIds[RoleCodes.Guest], now);
         guestUser.Id = UserId(1);
         guestUser.ConfirmEmail();
 
         // Creates a staff account with a fixed id.
         User Staff(int number, string email, string fullName, string roleCode, Guid? hotelId)
         {
-            var user = User.CreateStaff(email, UnusablePasswordHash, fullName, roleIds[roleCode], hotelId, now);
+            var user = User.CreateStaff(email, passwordHash, fullName, roleIds[roleCode], hotelId, now);
             user.Id = UserId(number);
 
             // Demo accounts are not asked to change the password at the first login.
@@ -306,5 +330,145 @@ public static class DevelopmentDataSeeder
         logger.LogInformation(
             "Development seed of people done: {Users} users, {Guests} guests, 1 corporate client",
             users.Count, guests.Length);
+    }
+
+    /// <summary>
+    /// Two bookings of «Затишок Львів» for the staff workplace and for «Try it out» in Swagger: a confirmed booking
+    /// of a corporate guest and a new one that waits for the confirmation (FR-13). They are made through the domain
+    /// model like real ones, by the reservation agent, but queue no letters: the addresses of the demo guests are not
+    /// real. Skipped when any booking exists, or when the demo hotel, its rates or the guests are missing (a database
+    /// seeded in an earlier version).
+    /// </summary>
+    private static async Task SeedBookingsAsync(ZatyshokDbContext db, ILogger logger, CancellationToken cancellationToken)
+    {
+        if (await db.Bookings.AnyAsync(cancellationToken))
+        {
+            logger.LogInformation("Development seed of bookings skipped: bookings already exist");
+            return;
+        }
+
+        var lviv = await db.Hotels.AsNoTracking().SingleOrDefaultAsync(h => h.Id == LvivId, cancellationToken);
+        var rates = await db.Rates.AsNoTracking()
+            .Include(r => r.SeasonRates)
+            .Where(r => r.HotelId == LvivId)
+            .ToDictionaryAsync(r => r.RoomCategoryId, cancellationToken);
+        var guestCount = await db.Guests.CountAsync(g => g.Id == GuestId(2) || g.Id == GuestId(3), cancellationToken);
+        if (lviv is null || !rates.ContainsKey(StandardId) || !rates.ContainsKey(SuperiorId) || guestCount < 2)
+        {
+            logger.LogInformation("Development seed of bookings skipped: the demo hotel, its rates or the guests are missing");
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var agent = UserId(3);
+
+        Booking Book(int number, Guid categoryId, Guid guestId, Guid? corporateClientId, DateOnly checkIn, DateOnly checkOut, int guests, BookingSource source, string? wishes)
+            => new(
+                LvivId,
+                categoryId,
+                guestId,
+                corporateClientId,
+                checkIn,
+                checkOut,
+                guests,
+                source,
+                wishes,
+                rates[categoryId].GetNightPrices(checkIn, checkOut),
+                lviv.GetFreeCancellationUntilUtc(checkIn),
+                agent,
+                now,
+                BookingId(number));
+
+        var confirmed = Book(1, StandardId, GuestId(2), CorporateClientId, new DateOnly(2027, 3, 10), new DateOnly(2027, 3, 12), 1, BookingSource.Email, "Високий поверх, тихий номер");
+        confirmed.Confirm(agent, now);
+        var waiting = Book(2, SuperiorId, GuestId(3), null, new DateOnly(2027, 3, 15), new DateOnly(2027, 3, 18), 2, BookingSource.Phone, null);
+
+        var bookings = new[] { confirmed, waiting };
+        foreach (var booking in bookings)
+        {
+            booking.TakeDomainEvents();
+        }
+
+        db.Bookings.AddRange(bookings);
+        await db.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation("Development seed of bookings done: {Bookings} bookings", bookings.Length);
+    }
+
+    /// <summary>
+    /// The invoice of the confirmed booking of «Затишок Львів» (FR-31), opened by the corporate client's prepayment of
+    /// the first night by bank transfer, recorded by the accountant (FR-33). The payment goes into the history of the
+    /// booking through its event, as a real one does. Skipped when any invoice exists or the booking is missing.
+    /// </summary>
+    private static async Task SeedBillingAsync(ZatyshokDbContext db, ILogger logger, CancellationToken cancellationToken)
+    {
+        if (await db.Invoices.AnyAsync(cancellationToken))
+        {
+            logger.LogInformation("Development seed of invoices skipped: invoices already exist");
+            return;
+        }
+
+        var booking = await db.Bookings.AsNoTracking().SingleOrDefaultAsync(b => b.Id == BookingId(1), cancellationToken);
+        var accountant = UserId(7);
+        if (booking is not { Status: BookingStatus.Confirmed } || !await db.Users.AnyAsync(u => u.Id == accountant, cancellationToken))
+        {
+            logger.LogInformation("Development seed of invoices skipped: the confirmed demo booking or the accountant is missing");
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var nights = booking.Nights.OrderBy(n => n.Night).Select(n => new NightPrice(n.Night, n.Price)).ToList();
+        var invoice = new Invoice(booking.Id, booking.CorporateClientId, nights, now) { Id = InvoiceId(1) };
+        invoice.AddPayment(
+            PaymentKind.Payment, PaymentMethod.BankTransfer, nights[0].Price, now, "Передоплата першої ночі за договором", accountant, now, PaymentId(1));
+
+        db.Invoices.Add(invoice);
+        await db.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation("Development seed of invoices done: 1 invoice with a prepayment");
+    }
+
+    /// <summary>
+    /// The work of the housekeeping of «Затишок Київ» for «Try it out» in Swagger (UC-14 – UC-16): yesterday's fault of
+    /// room 201, already resolved by the head housekeeper, and the deep cleaning after it, assigned to the housekeeper,
+    /// so the room waits for cleaning (Dirty). Skipped when any fault exists, or when the room is not free or the
+    /// demo staff is missing (a database seeded in an earlier version and changed since).
+    /// </summary>
+    private static async Task SeedHousekeepingAsync(ZatyshokDbContext db, ILogger logger, CancellationToken cancellationToken)
+    {
+        if (await db.MaintenanceIssues.AnyAsync(cancellationToken))
+        {
+            logger.LogInformation("Development seed of housekeeping skipped: faults already exist");
+            return;
+        }
+
+        var room = await db.Rooms.SingleOrDefaultAsync(r => r.Id == RoomId(0, 2), cancellationToken);
+        var staffCount = await db.Users.CountAsync(u => u.Id == UserId(4) || u.Id == UserId(5), cancellationToken);
+        if (room is not { Status: RoomStatus.Free, IsActive: true } || staffCount < 2)
+        {
+            logger.LogInformation("Development seed of housekeeping skipped: room 201 of the demo hotel is not free or the staff is missing");
+            return;
+        }
+
+        var housekeeper = UserId(4);
+        var headHousekeeper = UserId(5);
+        var resolvedAt = DateTime.UtcNow.AddHours(-2);
+
+        var fault = new MaintenanceIssue(room.Id, "Не охолоджує кондиціонер.", housekeeper, resolvedAt.AddDays(-1)) { Id = MaintenanceIssueId(1) };
+        fault.Resolve(headHousekeeper, "Почищено фільтри, дозаправлено фреон.", resolvedAt);
+        room.MarkOutOfOrder();
+        room.ReturnToService();
+
+        var cleaning = new HousekeepingTask(room.Id, HousekeepingTaskType.Deep, resolvedAt, notes: $"Після усунення несправності: {fault.Description}")
+        {
+            Id = HousekeepingTaskId(1),
+        };
+        cleaning.Assign(housekeeper, resolvedAt.AddMinutes(15));
+
+        db.MaintenanceIssues.Add(fault);
+        db.HousekeepingTasks.Add(cleaning);
+        await db.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation("Development seed of housekeeping done: 1 resolved fault, 1 assigned cleaning task");
     }
 }

@@ -1,19 +1,23 @@
 using Zatyshok.Domain.Common;
+using Zatyshok.Domain.Modules.Identity.Events;
 
 namespace Zatyshok.Domain.Modules.Identity;
 
 /// <summary>
 /// User account of a guest or a staff member (table 12.3). Accounts are created by
 /// <see cref="CreateStaff"/> or <see cref="RegisterGuest"/>; the state and the login counters
-/// change only through the methods below (table 12.28). Password hashing comes later, with sign-in.
+/// change only through the methods below (table 12.28). <see cref="PasswordHash"/> is an Argon2id hash in the PHC
+/// format (NFR-07), made by the Identity module.
 /// </summary>
-public class User
+public class User : IHasDomainEvents
 {
     /// <summary>Failed logins in a row that lock the account (FR-01, UC-02 A1).</summary>
     public const int MaxFailedLoginAttempts = 5;
 
     /// <summary>Length of the temporary lockout (UC-02 A1).</summary>
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+
+    private readonly List<IDomainEvent> _domainEvents = new();
 
     // For EF Core and the factory methods.
     private User()
@@ -87,6 +91,66 @@ public class User
             CreatedAtUtc = nowUtc,
         };
 
+    /// <inheritdoc />
+    public IReadOnlyList<IDomainEvent> TakeDomainEvents()
+    {
+        var events = _domainEvents.ToList();
+        _domainEvents.Clear();
+        return events;
+    }
+
+    /// <summary>
+    /// Announces the registration of a guest waiting for the confirmation (UC-01): the profile and the letter with
+    /// the link of <paramref name="confirmationToken"/> are made by the handlers of <see cref="GuestRegistered"/>.
+    /// </summary>
+    public void AnnounceRegistration(string lastName, string firstName, string? phone, string confirmationToken, DateTime nowUtc)
+    {
+        EnsureStatus("зареєструвати", UserStatus.PendingConfirmation);
+        _domainEvents.Add(new GuestRegistered(Id, Email, lastName, firstName, phone, confirmationToken, nowUtc));
+    }
+
+    /// <summary>
+    /// Announces the deletion of a guest account whose email was not confirmed in time (UC-01 A2); the caller removes
+    /// the account. The handler of <see cref="UnconfirmedAccountDeleted"/> deletes the guest profile of the
+    /// registration, or only unlinks it when <paramref name="keepGuestProfile"/> is set.
+    /// </summary>
+    public void AnnounceUnconfirmedDeletion(bool keepGuestProfile, DateTime nowUtc)
+    {
+        EnsureStatus("видалити як непідтверджений", UserStatus.PendingConfirmation);
+        _domainEvents.Add(new UnconfirmedAccountDeleted(Id, keepGuestProfile, nowUtc));
+    }
+
+    /// <summary>Announces a password reset link for the user (UC-03, step 2).</summary>
+    public void AnnouncePasswordReset(string token, bool isStaff, DateTime nowUtc)
+        => _domainEvents.Add(new PasswordResetRequested(Id, Email, isStaff, token, nowUtc));
+
+    /// <summary>
+    /// Sets a temporary password given by the administrator (UC-10): the user changes it at the first login. The
+    /// letter with it is sent by the handler of <see cref="TemporaryPasswordIssued"/>. A lockout after failed logins
+    /// is lifted: the administrator has checked who asks, and the new password is not a guess.
+    /// </summary>
+    public void SetTemporaryPassword(string passwordHash, string temporaryPassword, bool isNewAccount, DateTime nowUtc)
+    {
+        PasswordHash = RequirePasswordHash(passwordHash);
+        MustChangePassword = true;
+        FailedLoginCount = 0;
+        LockoutEndUtc = null;
+        _domainEvents.Add(new TemporaryPasswordIssued(Id, Email, FullName ?? Email, temporaryPassword, isNewAccount, nowUtc));
+    }
+
+    /// <summary>
+    /// A new password chosen by the user (UC-03 step 3, UC-10 first login); a temporary one is no longer asked to change.
+    /// A lockout after failed logins is lifted: the user has proved who they are by the link from the letter or the
+    /// current password, and the failed attempts guessed the old password.
+    /// </summary>
+    public void ChangePassword(string passwordHash)
+    {
+        PasswordHash = RequirePasswordHash(passwordHash);
+        MustChangePassword = false;
+        FailedLoginCount = 0;
+        LockoutEndUtc = null;
+    }
+
     /// <summary>Emails are stored and looked up in lower case (FR-01, UC-01 A1).</summary>
     public static string NormalizeEmail(string email)
     {
@@ -132,7 +196,7 @@ public class User
         LastLoginAtUtc = nowUtc;
     }
 
-    /// <summary>Active → Blocked by the administrator (FR-03). Revoking refresh tokens will be done by the account service.</summary>
+    /// <summary>Active → Blocked by the administrator (FR-03); the staff account service ends the sessions of the user.</summary>
     public void Block()
     {
         EnsureStatus("заблокувати", UserStatus.Active);

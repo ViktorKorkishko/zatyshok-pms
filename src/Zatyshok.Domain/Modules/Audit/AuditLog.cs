@@ -1,3 +1,5 @@
+using Zatyshok.Domain.Modules.Audit.Contracts;
+
 namespace Zatyshok.Domain.Modules.Audit;
 
 /// <summary>
@@ -7,6 +9,9 @@ namespace Zatyshok.Domain.Modules.Audit;
 /// </summary>
 public class AuditLog
 {
+    /// <summary>How long entries are kept (NFR-10); then the Worker deletes them, which the trigger allows only then.</summary>
+    public const int RetentionYears = 3;
+
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public DateTime OccurredAtUtc { get; set; } = DateTime.UtcNow;

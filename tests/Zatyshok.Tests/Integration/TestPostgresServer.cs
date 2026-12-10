@@ -25,8 +25,24 @@ internal static class TestPostgresServer
     // one start the container while the others wait for the same task (a failure is kept too).
     private static readonly Lazy<Task<string>> AdminConnectionString = new(ResolveAsync);
 
+    /// <summary>
+    /// How many temporary databases may exist at once. xUnit 2.5 starts every test class at the same time (the
+    /// classes await their fixtures), so without a limit some sixty databases with their pooled connections exceed
+    /// the 100 connections of a PostgreSQL server with default settings, the container included, and random tests
+    /// fail with 53300 «too many clients already». A fixture takes a slot before it creates its database and gives
+    /// it back after dropping it.
+    /// </summary>
+    public const int MaxDatabases = 10;
+
+    private static readonly SemaphoreSlim DatabaseSlots = new(MaxDatabases);
+
     // Kept in a field so that the container lives until the end of the test run.
     private static PostgreSqlContainer? _container;
+
+    /// <summary>Waits for a free slot for a temporary database (<see cref="MaxDatabases"/>).</summary>
+    public static Task TakeDatabaseSlotAsync() => DatabaseSlots.WaitAsync();
+
+    public static void ReturnDatabaseSlot() => DatabaseSlots.Release();
 
     /// <summary>Connection string of a superuser to the maintenance database "postgres".</summary>
     public static Task<string> GetAdminConnectionStringAsync() => AdminConnectionString.Value;
